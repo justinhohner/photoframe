@@ -1,0 +1,14 @@
+services:
+  web:
+    build: .
+    ports:
+      - "8001:8000"
+    volumes:
+      - .:/app
+      - sqlite_data:/app/data
+    environment:
+      - DEBUG=1
+      - SECRET_KEY=django-insecure-6(-u=@)j_paanjbj-w9t=_aupw1hjk*-yxf82umh(1+(a5efz@
+
+volumes:
+  sqlite_data:

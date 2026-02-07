@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo Frame</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+        
+        .kiosk-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        
+        .image-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+        
+        .photo-frame {
+            max-width: 90vw;
+            max-height: 90vh;
+            object-fit: contain;
+            transition: opacity 1s ease-in-out;
+            position: absolute;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 3px solid #333;
+            border-radius: 2px;
+        }
+        
+        .photo-frame.hidden {
+            opacity: 0;
+        }
+        
+        .photo-frame.visible {
+            opacity: 1;
+        }
+        
+        .loading {
+            color: #666;
+            font-size: 24px;
+            text-align: center;
+        }
+        
+        .no-images {
+            color: #666;
+            font-size: 24px;
+            text-align: center;
+        }
+        
+        /* Rotation support */
+        .rotate-90 {
+            transform: rotate(90deg);
+        }
+        
+        .rotate-180 {
+            transform: rotate(180deg);
+        }
+        
+        .rotate-270 {
+            transform: rotate(270deg);
+        }
+        
+        /* Controls */
+        .controls {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 1000;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        
+        .controls.visible {
+            opacity: 1;
+        }
+        
+        .control-btn {
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            border: 1px solid #333;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            backdrop-filter: blur(5px);
+        }
+        
+        .control-btn:hover {
+            background: rgba(0, 0, 0, 0.9);
+            border-color: #555;
+        }
+        
+        .control-btn.active {
+            background: rgba(255, 165, 0, 0.7);
+            border-color: #ff8c00;
+        }
+        
+        .status-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 8px 12px;
+            border-radius: 5px;
+            font-size: 12px;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            backdrop-filter: blur(5px);
+        }
+        
+        .status-indicator.visible {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="kiosk-container">
+        {% if images %}
+            <div class="image-container">
+                {% for image in images %}
+                    <img src="/static/{{ image }}" 
+                         alt="Photo" 
+                         class="photo-frame {% if forloop.first %}visible{% else %}hidden{% endif %}"
+                         data-image-index="{{ forloop.counter0 }}"
+                         data-image-name="{{ image }}">
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="no-images">
+                <h2>No images found</h2>
+                <p>Please download images from Google Drive first.</p>
+            </div>
+        {% endif %}
+        
+        <div class="controls" id="controls">
+            <button class="control-btn" id="pauseBtn">Pause</button>
+            <button class="control-btn" id="skipBtn">Skip</button>
+            <button class="control-btn" id="hideBtn">Don't Show Again</button>
+        </div>
+        
+        <div class="status-indicator" id="statusIndicator">
+            <span id="statusText">Paused</span>
+        </div>
+    </div>
+
+    <script>
+        class PhotoFrame {
+            constructor() {
+                this.images = document.querySelectorAll('.photo-frame');
+                this.currentIndex = 0;
+                this.displayDuration = {{ display_duration }};
+                this.totalImages = {{ total_images }};
+                this.isPaused = false;
+                this.slideshowInterval = null;
+                this.hiddenImages = new Set();
+                
+                this.controls = document.getElementById('controls');
+                this.pauseBtn = document.getElementById('pauseBtn');
+                this.skipBtn = document.getElementById('skipBtn');
+                this.hideBtn = document.getElementById('hideBtn');
+                this.statusIndicator = document.getElementById('statusIndicator');
+                this.statusText = document.getElementById('statusText');
+                
+                this.initControls();
+                this.loadHiddenImages();
+                
+                if (this.images.length > 0) {
+                    this.startSlideshow();
+                }
+            }
+            
+            initControls() {
+                // Pause/Resume button
+                this.pauseBtn.addEventListener('click', () => {
+                    this.togglePause();
+                });
+                
+                // Skip button
+                this.skipBtn.addEventListener('click', () => {
+                    this.nextImage();
+                });
+                
+                // Hide button
+                this.hideBtn.addEventListener('click', () => {
+                    this.hideCurrentImage();
+                });
+                
+                // Show controls on mouse movement
+                let controlsTimer;
+                document.addEventListener('mousemove', () => {
+                    this.showControls();
+                    clearTimeout(controlsTimer);
+                    controlsTimer = setTimeout(() => {
+                        this.hideControls();
+                    }, 3000);
+                });
+            }
+            
+            showControls() {
+                this.controls.classList.add('visible');
+                this.statusIndicator.classList.add('visible');
+                document.body.style.cursor = 'default';
+            }
+            
+            hideControls() {
+                this.controls.classList.remove('visible');
+                this.statusIndicator.classList.remove('visible');
+                document.body.style.cursor = 'none';
+            }
+            
+            togglePause() {
+                this.isPaused = !this.isPaused;
+                
+                if (this.isPaused) {
+                    this.pauseBtn.textContent = 'Resume';
+                    this.pauseBtn.classList.add('active');
+                    this.statusText.textContent = 'Paused';
+                    this.showStatus();
+                } else {
+                    this.pauseBtn.textContent = 'Pause';
+                    this.pauseBtn.classList.remove('active');
+                    this.statusText.textContent = 'Playing';
+                    this.showStatus();
+                }
+            }
+            
+            showStatus() {
+                this.statusIndicator.classList.add('visible');
+                clearTimeout(this.statusTimer);
+                this.statusTimer = setTimeout(() => {
+                    if (!this.controls.classList.contains('visible')) {
+                        this.statusIndicator.classList.remove('visible');
+                    }
+                }, 2000);
+            }
+            
+            startSlideshow() {
+                this.slideshowInterval = setInterval(() => {
+                    if (!this.isPaused) {
+                        this.nextImage();
+                    }
+                }, this.displayDuration);
+            }
+            
+            nextImage() {
+                // Hide current image
+                this.images[this.currentIndex].classList.remove('visible');
+                this.images[this.currentIndex].classList.add('hidden');
+                
+                // Find next available image
+                let attempts = 0;
+                do {
+                    this.currentIndex = (this.currentIndex + 1) % this.totalImages;
+                    attempts++;
+                } while (this.hiddenImages.has(this.images[this.currentIndex].dataset.imageName) && attempts < this.totalImages);
+                
+                // Show next image
+                setTimeout(() => {
+                    this.images[this.currentIndex].classList.remove('hidden');
+                    this.images[this.currentIndex].classList.add('visible');
+                }, 100); // Small delay for smooth transition
+            }
+            
+            hideCurrentImage() {
+                const currentImage = this.images[this.currentIndex];
+                const imageName = currentImage.dataset.imageName;
+                
+                this.hiddenImages.add(imageName);
+                this.saveHiddenImages();
+                
+                this.statusText.textContent = `Hidden: ${imageName}`;
+                this.showStatus();
+                
+                // Move to next image immediately
+                this.nextImage();
+            }
+            
+            saveHiddenImages() {
+                localStorage.setItem('hiddenImages', JSON.stringify([...this.hiddenImages]));
+            }
+            
+            loadHiddenImages() {
+                const saved = localStorage.getItem('hiddenImages');
+                if (saved) {
+                    this.hiddenImages = new Set(JSON.parse(saved));
+                }
+            }
+        }
+        
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            new PhotoFrame();
+        });
+        
+        // Prevent right-click context menu for kiosk mode
+        document.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+            return false;
+        });
+        
+        // Start cursor timer on page load
+        setTimeout(() => {
+            document.body.style.cursor = 'none';
+        }, 3000);
+    </script>
+</body>
+</html>

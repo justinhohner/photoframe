@@ -1,0 +1,154 @@
+{% extends "admin/change_form.html" %}
+{% load static %}
+
+{% block extrahead %}
+{{ block.super }}
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<style>
+.upload-section {
+    background: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    padding: 15px;
+    margin: 15px 0;
+}
+.upload-section h3 {
+    margin-top: 0;
+    color: #333;
+}
+.file-upload {
+    border: 2px dashed #ccc;
+    border-radius: 4px;
+    padding: 20px;
+    text-align: center;
+    margin: 10px 0;
+    transition: border-color 0.3s;
+}
+.file-upload:hover {
+    border-color: #007cba;
+}
+.file-upload.dragover {
+    border-color: #007cba;
+    background: #e3f2fd;
+}
+.upload-result {
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 4px;
+}
+.upload-result.success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+.upload-result.error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+{{ block.super }}
+
+<div class="upload-section">
+    <h3>Upload Google Drive Credentials</h3>
+    <p>Upload your Google Drive API credentials JSON file to authenticate with Google Drive.</p>
+    
+    <div class="file-upload" id="fileUpload">
+        <p>Drag and drop your credentials.json file here, or click to select</p>
+        <input type="file" id="credentialsFile" accept=".json" style="display: none;">
+    </div>
+    
+    <div id="uploadResult"></div>
+</div>
+
+<div class="upload-section">
+    <h3>Quick Actions</h3>
+    <p>
+        <a href="{% url 'authenticate_google_drive' %}" class="button">Authenticate Google Drive</a> |
+        <a href="{% url 'clear_token' %}" class="button deletelink">Clear Token</a> |
+        <a href="/admin/sites/siteconnection/" class="button">Manage Connections</a>
+    </p>
+</div>
+{% endblock %}
+
+{% block extrajs %}
+<script>
+$(document).ready(function() {
+    const fileUpload = $('#fileUpload');
+    const fileInput = $('#credentialsFile');
+    const uploadResult = $('#uploadResult');
+    
+    // Click to upload
+    fileUpload.click(function() {
+        fileInput.click();
+    });
+    
+    // Drag and drop
+    fileUpload.on('dragover', function(e) {
+        e.preventDefault();
+        $(this).addClass('dragover');
+    });
+    
+    fileUpload.on('dragleave', function(e) {
+        e.preventDefault();
+        $(this).removeClass('dragover');
+    });
+    
+    fileUpload.on('drop', function(e) {
+        e.preventDefault();
+        $(this).removeClass('dragover');
+        
+        const files = e.originalEvent.dataTransfer.files;
+        if (files.length > 0) {
+            handleFileUpload(files[0]);
+        }
+    });
+    
+    // File selection
+    fileInput.change(function() {
+        if (this.files.length > 0) {
+            handleFileUpload(this.files[0]);
+        }
+    });
+    
+    function handleFileUpload(file) {
+        if (!file.name.endsWith('.json')) {
+            showResult('Please upload a JSON file', 'error');
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('credentials_file', file);
+        
+        uploadResult.html('<p>Uploading...</p>');
+        
+        $.ajax({
+            url: '/sites/upload-credentials/',
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            success: function(response) {
+                if (response.success) {
+                    showResult(response.message, 'success');
+                    // Update the credentials file field if it exists
+                    $('input[name="credentials_file"]').val(response.path);
+                } else {
+                    showResult(response.error, 'error');
+                }
+            },
+            error: function() {
+                showResult('Upload failed. Please try again.', 'error');
+            }
+        });
+    }
+    
+    function showResult(message, type) {
+        uploadResult.html('<div class="upload-result ' + type + '">' + message + '</div>');
+    }
+});
+</script>
+{% endblock %}

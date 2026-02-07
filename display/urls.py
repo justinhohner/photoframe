@@ -1,0 +1,7 @@
+from django.urls import path
+from . import views
+
+urlpatterns = [
+    path('kiosk/', views.kiosk_view, name='kiosk'),
+    path('', views.kiosk_view, name='home'),
+]
