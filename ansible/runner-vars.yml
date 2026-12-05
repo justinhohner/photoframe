@@ -1,0 +1,13 @@
+# ABOUTME: Pins build guest inputs and identifies the repository-scoped runner App.
+# ABOUTME: Contains public identifiers and hashes; the private key remains on server2.
+runner_bridge: virbr-pframe
+runner_gateway: 192.168.140.1
+runner_address: 192.168.140.2
+runner_mac: '52:54:00:50:46:01'
+runner_archive_url: https://github.com/actions/runner/releases/download/v2.338.2/actions-runner-linux-x64-2.338.2.tar.gz
+runner_archive_sha256: baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40
+runner_cloud_url: https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img
+runner_cloud_sha256: 04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94
+runner_app_id: '6074870'
+runner_installation_id: '189427368'
+runner_repository: justinhohner/photoframe

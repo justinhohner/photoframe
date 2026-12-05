@@ -1,0 +1,12 @@
+<!-- ABOUTME: Provides a dedicated NAT network for disposable build guests. -->
+<!-- ABOUTME: Assigns a stable address without joining the host's other VM networks. -->
+<network>
+  <name>photoframe-build</name>
+  <forward mode='nat'/>
+  <bridge name='{{ runner_bridge }}' stp='on' delay='0'/>
+  <ip address='{{ runner_gateway }}' netmask='255.255.255.0'>
+    <dhcp>
+      <host mac='{{ runner_mac }}' ip='{{ runner_address }}'/>
+    </dhcp>
+  </ip>
+</network>

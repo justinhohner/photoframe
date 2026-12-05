@@ -1,0 +1,8 @@
+# ABOUTME: Identifies the trusted virtualization host for isolated build workers.
+# ABOUTME: Uses its existing verified Tailscale SSH endpoint.
+all:
+  hosts:
+    server2:
+      ansible_host: 100.115.94.1
+      ansible_user: justin
+      ansible_python_interpreter: /usr/bin/python3
