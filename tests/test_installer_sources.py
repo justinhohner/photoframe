@@ -127,3 +127,26 @@ def test_builder_remote_temporary_directories_are_private():
                 directories[path] = task['ansible.builtin.file']
     for path in ['/var/cache/photoframe-build/.ansible', '/var/cache/photoframe-build/.ansible/tmp']:
         assert directories[path]['owner'] == 'photoframe-build'
+
+
+def test_modified_wheel_payload_is_rejected(tmp_path, source_record):
+    from installation.dependencies import wheel_lock
+    from wheel.wheelfile import WheelError
+    path = make_wheel(tmp_path)
+    with ZipFile(path) as archive:
+        entries = {name: archive.read(name) for name in archive.namelist()}
+    entries['example/__init__.py'] = b'print("modified package bytes")\n'
+    with ZipFile(path, 'w') as archive:
+        for name, contents in entries.items():
+            archive.writestr(name, contents)
+    with pytest.raises(WheelError, match='Hash mismatch'):
+        wheel_lock([source_record], tmp_path)
+
+
+def test_source_build_exposes_pinned_frontend_executables():
+    import yaml
+    root = Path(__file__).resolve().parent.parent
+    task = yaml.safe_load((root / 'ansible/tasks/build-source.yml').read_text())[0]
+    path = task['environment'].get('PATH', '').split(':')
+    assert path[0] == '/var/cache/photoframe-build/venv/bin'
+    assert '/usr/bin' in path

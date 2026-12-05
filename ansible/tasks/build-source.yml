@@ -21,6 +21,7 @@
   become_user: photoframe-build
   environment:
     PIP_CONFIG_FILE: /dev/null
+    PATH: /var/cache/photoframe-build/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     CARGO_BUILD_JOBS: '1'
     MAKEFLAGS: '-j1'
     MAX_CONCURRENCY: '1'

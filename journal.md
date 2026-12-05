@@ -61,3 +61,5 @@ Justin selected building application native dependencies from source; do not ret
 Source-build installer committed as 271e620. Regression gate: 162 passed, 96.34% aggregate, source helper98%. Both dependency audits clean. Pi compiler installation completed; first source build apply uses app revision56da213 to reuse the staged environment. Follow through with verified HTTPS login and same-revision repeat apply.
 
 First source-build apply exposed an Ansible warning for a missing builder remote_tmp directory. Added explicit builder-owned 0700 .ansible and .ansible/tmp directories after a failing regression. Source and artifact checks:17 passed. Build frontend installation is running on the Pi.
+
+CFFI and Pillow compiled successfully on ARMv6. Cryptography metadata preparation failed because no-build-isolation does not prepend the build venv to PATH; its backend invokes maturin by name. Added failing PATH regression then explicit build PATH;19 source/artifact tests pass and actual Pi maturin1.16 runs. Resuming the exact cryptography build task before a full cached installer apply.
