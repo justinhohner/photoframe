@@ -75,3 +75,10 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Python regression coverage includes installation helpers. Controller/runtime/installer dependency audits report no known vulnerabilities.
 - 1Password payload uses official built-in field purposes and human-readable custom labels; server-assigned field IDs are supported by the current protocol. No production vault item has been created.
 - Reviewable entry points: `ansible/install.yml`, `ansible/README.md`, and `installation/vault.py`. Applying the playbook updates supported OS packages, installs services, creates credentials, and publishes LAN HTTPS.
+
+### Source dependency builds — Agent Scratch Space
+
+- Justin selected source compilation instead of wheel metadata normalization.
+- Initial apply stopped at pip consistency checking, before credentials or activation.
+- Implementing isolated, single-job builds of hash-verified CFFI/Pillow/cryptography archives; genuine official Maturin build frontend.
+- Pending: source build integration, full regression/coverage/audits, real Pi build/apply, HTTPS login, repeat apply.

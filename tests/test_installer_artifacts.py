@@ -16,19 +16,6 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_pi_wheels_are_hash_locked():
-    records = json.loads((ROOT / 'ansible/files/pi-wheels.json').read_text())
-    lock = (ROOT / 'requirements.txt').read_text()
-    assert {record['package'] for record in records} == {'cryptography', 'pillow', 'cffi'}
-    assert {record['filename'].rsplit('-', 1)[1] for record in records} == {'linux_armv6l.whl', 'linux_armv7l.whl'}
-    for record in records:
-        assert f"{record['package']}=={record['version']}" in lock
-        assert '--hash=sha256:' + record['sha256'] in lock
-        assert record['filename'].endswith(('linux_armv6l.whl', 'linux_armv7l.whl'))
-        assert '-cp313-' in record['filename']
-        assert record['url'].startswith('https://www.piwheels.org/simple/')
-        assert record['apt_dependencies']
-
 
 def test_ansible_playbook_syntax():
     result = subprocess.run([str(Path(sys.executable).with_name('ansible-playbook')), '-i', str(ROOT / 'ansible/inventory.yml'),

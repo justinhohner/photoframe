@@ -8,9 +8,13 @@
     lock_timeout: 300
   when: photoframe_update_os | bool
 
-- name: Read ARMv6 runtime library requirements
+- name: Read native dependency source manifest
   ansible.builtin.set_fact:
-    photoframe_native_packages: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/files/pi-wheels.json') | from_json | map(attribute='apt_dependencies') | flatten | unique | list }}"
+    photoframe_sources: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/files/native-sources.json') | from_json }}"
+
+- name: Collect native dependency build requirements
+  ansible.builtin.set_fact:
+    photoframe_native_packages: "{{ photoframe_sources | map(attribute='build_packages') | flatten | unique | list }}"
 
 - name: Install Python, HTTPS, and native runtime dependencies
   ansible.builtin.apt:
@@ -125,11 +129,14 @@
   environment:
     PIP_CONFIG_FILE: /dev/null
 
+- name: Build native application dependencies from source
+  ansible.builtin.import_tasks: sources.yml
+
 - name: Install hash-locked application dependencies
   ansible.builtin.pip:
     executable: "{{ photoframe_release }}/venv/bin/pip"
     requirements: "{{ photoframe_release }}/requirements.txt"
-    extra_args: "--require-hashes --only-binary=:all: --index-url https://pypi.org/simple --extra-index-url https://www.piwheels.org/simple"
+    extra_args: "--require-hashes --only-binary=:all: --index-url https://pypi.org/simple"
   environment:
     PIP_CONFIG_FILE: /dev/null
 
@@ -149,6 +156,12 @@
       - pip
       - check
   changed_when: false
+
+- name: Record verified native installation
+  ansible.builtin.copy:
+    content: "{{ photoframe_built_lock.stdout }}\n"
+    dest: '{{ photoframe_release }}/.native-installed'
+    mode: '0644'
 
 - name: Prepare installation credentials on the controller
   ansible.builtin.command:

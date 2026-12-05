@@ -55,3 +55,5 @@
 
 - Real 1Password CLI creation preview passes using the generated payload, without modifying the vault. The helper uses the documented explicit stdin marker. The opt-in contract test verifies preview content and confirms that its item remains absent.
 - Final committed-source preflight again reports ok=15, changed=0, failed=0. No target application services or vault entries have been created.
+
+Justin selected building application native dependencies from source; do not retag Piwheels artifacts. Source hashes verified against runtime lock. Pi Rust 1.85 meets cryptography minimum; Maturin frontend uses genuine official ARMv6 wheel. No production credentials created at the failed apply.

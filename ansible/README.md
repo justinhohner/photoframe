@@ -67,8 +67,9 @@ OS updates do not automatically reboot the Pi. The final report shows whether th
 
 ## Dependencies and verification
 
-The runtime lock is `requirements.txt`. `files/pi-wheels.json` records verified Pi wheel filenames, SHA-256 values, and native library dependencies. When regenerating runtime requirements, review the corresponding CPython 3.13 Pi wheels, verify their downloaded hashes, update the manifest, and retain those hashes in the runtime lock. The artifact test rejects missing hashes or version mismatches. Never disable hash checks to make installation pass.
+The runtime lock is `requirements.txt`. `files/native-sources.json` pins the CFFI, Pillow, and cryptography source archives to hashes in that lock. The installer builds them on the Pi as `photoframe-build`, with one compiler job at a time. Build tools have a separate hash lock in `files/build.txt`; the Maturin frontend uses its official ARMv6 wheel. Application native dependencies are compiled from source without editing compatibility metadata.
 
+Build outputs are cached under `/var/cache/photoframe-build`. Source pins, build tooling, compiler/header package versions, and the detected Python/CPU determine the cache directory. Built wheels must have matching filename/internal tags, package versions, valid RECORD hashes, and compatible platform tags. Their generated hashes are checked again during application installation. Initial compilation on a Pi Zero W can take substantial time. Repeated installation reuses verified outputs.
 Controller and virtual-environment installer tooling have separate locks: `ansible/requirements.txt` and `ansible/files/pip.txt`. Refresh their input files using `uv pip compile --generate-hashes`, with Python 3.12 for the controller and Python 3.13 for Pi tooling.
 
 ```sh
