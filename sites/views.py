@@ -77,7 +77,7 @@ def upload_credentials(request):
             validate_client_config(json.loads(content))
 
             # Save to data directory
-            data_dir = Path(settings.BASE_DIR) / 'data'
+            data_dir = Path(settings.DATA_DIR)
             data_dir.mkdir(exist_ok=True, mode=0o700)
             
             credentials_path = data_dir / 'credentials.json'
@@ -102,7 +102,7 @@ def upload_credentials(request):
 def clear_token(request):
     """Clear stored OAuth token"""
     try:
-        token_path = Path(settings.BASE_DIR) / 'data' / 'token.json'
+        token_path = Path(settings.DATA_DIR) / 'token.json'
         if token_path.exists():
             token_path.unlink()
         

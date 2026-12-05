@@ -18,7 +18,7 @@ class GoogleDriveService:
     
     def _authenticate(self):
         creds = None
-        token_path = Path(settings.BASE_DIR) / 'data' / 'token.json'
+        token_path = Path(settings.DATA_DIR) / 'token.json'
         
         if token_path.exists():
             creds = load_token(token_path)
@@ -84,7 +84,7 @@ class GoogleDriveService:
     
     def download_file(self, file_id, local_path):
         local_path = Path(local_path)
-        cache_dir = Path(settings.BASE_DIR) / 'data' / 'images'
+        cache_dir = Path(settings.DATA_DIR) / 'images'
         if (cache_dir.is_symlink() or local_path.is_symlink()
                 or local_path.parent.resolve() != cache_dir.resolve()
                 or local_path.suffix.lower() not in ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.tiff']):

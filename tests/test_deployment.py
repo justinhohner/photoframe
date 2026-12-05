@@ -141,3 +141,15 @@ def test_provision_admin_resets_password_explicitly():
     user.refresh_from_db()
     assert user.check_password(password)
     assert password not in output.getvalue()
+
+
+@pytest.mark.django_db
+def test_repeated_password_provisioning_keeps_matching_hash():
+    password = 'random-installation-password-kept-in-the-vault'
+    user = User.objects.create_superuser('admin', password=password)
+    password_hash = user.password
+    output = StringIO()
+    call_command('provision_admin', reset_password=True, stdin=StringIO(password), stdout=output)
+    user.refresh_from_db()
+    assert user.password == password_hash
+    assert output.getvalue().strip() == 'Administrator already exists; password preserved'

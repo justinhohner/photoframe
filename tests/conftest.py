@@ -57,3 +57,8 @@ def drive(tmp_path, settings):
     server.server_close()
 
 
+
+
+@pytest.fixture(autouse=True)
+def isolate_persistent_storage(settings, tmp_path):
+    settings.DATA_DIR = tmp_path / 'data'

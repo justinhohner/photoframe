@@ -18,7 +18,7 @@ class Command(BaseCommand):
             service = GoogleDriveService(config.credentials_file)
             images = service.list_images(config.folder_id, config.include_subfolders)
             
-            cache_dir = Path(settings.BASE_DIR) / 'data' / 'images'
+            cache_dir = Path(settings.DATA_DIR) / 'images'
             cache_dir.mkdir(parents=True, exist_ok=True)
             
             self.stdout.write(self.style.SUCCESS(f'Found {len(images)} images'))

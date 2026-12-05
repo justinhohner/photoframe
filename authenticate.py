@@ -15,7 +15,7 @@ SCOPES = ['https://www.googleapis.com/auth/drive.readonly']
 
 def authenticate():
     creds = None
-    token_path = Path(__file__).resolve().parent / 'data' / 'token.json'
+    token_path = Path(os.environ.get('PHOTOFRAME_DATA_DIR', Path(__file__).resolve().parent / 'data')) / 'token.json'
     
     if os.path.exists(token_path):
         creds = load_token(token_path)

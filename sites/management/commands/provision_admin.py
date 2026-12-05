@@ -39,6 +39,9 @@ class Command(BaseCommand):
         except ValidationError:
             raise CommandError('Installation password does not meet password requirements') from None
         if existing:
+            if existing.check_password(password):
+                self.stdout.write('Administrator already exists; password preserved')
+                return
             existing.set_password(password)
             existing.save(update_fields=['password'])
         else:

@@ -26,3 +26,18 @@
 
 - Final validation: 99 regression tests pass, aggregate Python application coverage 95.60 percent; actual Docker/Chrome workflow passes. Runtime and development audits report no known vulnerabilities. Django deployment checks have zero issues and zero silenced checks.
 - Security fixes are local commits on codex/security-hardening. No production deployment, Pi OS upgrade, or production vault credential creation has occurred. Installer must complete random password generation/vault persistence, explicit reset where required, volume ownership, and trusted TLS endpoint configuration.
+
+# Ansible installer
+
+- Justin requests issue #9 next: detect Pi hardware/OS, manage dependencies, generate administrator password during installation, and save it as photoframe admin in the confirmed personal Private vault.
+- Hardware supplied by Justin: Raspberry Pi Zero W Rev 1.1, ARMv6, revision 9000c1. Serial number is not needed for installer logs.
+- Docker official packages do not support ARMv6. Native virtualenv/systemd with Nginx HTTPS and controller-side 1Password is proposed, awaiting architectural approval.
+- Raspberry Pi recommends fresh OS installation for major release upgrades; installer must not silently rewrite distribution repositories or perform an untested release upgrade.
+- Initial working tree was clean. Branch codex/issue-9-ansible-installer starts from the tested security commits.
+
+- Approved architecture: native Python/systemd with Nginx HTTPS, generated device certificate, and controller-side 1Password. Display setup is deferred to its own playbook.
+- SSH target justin@192.168.1.52 now accepts this Mac's key. Read-only inspection confirmed Raspbian 13 Trixie, armv6l, Python 3.13.5, systemd 257, 426 MB RAM, and passwordless sudo. No target installation changes have been made.
+- Personal vault contains no photoframe admin item. Platform checks and exact-title credential generation/reuse tests pass. Installation must persist and verify the vault item before activating the service.
+- Verified actual downloaded ARMv6 wheels against piwheels SHA-256 metadata; runtime lock includes those reviewed hashes. Native dependencies come from the signed Trixie package repositories.
+- Persistent data and static directories are configurable independently of root-owned release code. Tests reproduced missing-path behavior before implementation. Repeated password reset with the same input preserves the existing password hash.
+- Installer commit messages approved by Justin.
