@@ -75,8 +75,9 @@ Controller and virtual-environment installer tooling have separate locks: `ansib
 .venv/bin/python -m pytest -q
 .venv/bin/python -m pytest tests/test_container.py tests/test_installer_proxy.py -m container --no-cov -q
 .venv/bin/pip-audit -r requirements-dev.txt --require-hashes --disable-pip
+.venv/bin/python -m pytest tests/test_installer_live_vault.py -m vault --no-cov -q
 ```
 
-Unit tests isolate external API boundaries. The proxy integration test uses actual Nginx, Gunicorn, TLS, and SQLite; the browser test uses the actual application. Full device installation and real vault creation are validated when the playbook is applied to the Pi.
+Unit tests isolate external API boundaries. The proxy integration test uses actual Nginx, Gunicorn, TLS, and SQLite; the browser test uses the actual application. The opt-in vault contract test uses the real 1Password CLI dry-run and confirms that no preview item is created. Full device installation and real vault persistence are validated when the playbook is applied to the Pi.
 
 The locked Ansible controller currently emits an upstream DSA import deprecation warning with cryptography 51. The syntax/task tests capture and validate this specific warning; other output is not suppressed. SSH uses the configured keys and retains host-key verification.

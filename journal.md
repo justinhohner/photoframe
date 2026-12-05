@@ -52,3 +52,6 @@
 - Readiness now exercises native cryptography, CFFI, and Pillow extensions before creating installation credentials; a version-only check was shown insufficient by a failing regression test.
 - Compared payload with the real 1Password Login template. Built-in fields are read by purpose, custom fields by unique labels, and custom IDs are assigned by 1Password. Tests cover field-ID normalization and readable labels.
 - Actual app/browser and native HTTPS integration suites pass. Full installation is prepared but has not been applied to the Pi; the remaining step updates packages, activates services, and creates the personal vault item.
+
+- Real 1Password CLI creation preview passes using the generated payload, without modifying the vault. The helper uses the documented explicit stdin marker. The opt-in contract test verifies preview content and confirms that its item remains absent.
+- Final committed-source preflight again reports ok=15, changed=0, failed=0. No target application services or vault entries have been created.

@@ -99,7 +99,7 @@ class Vault:
         payload = item_payload(values, self.title)
         if credentials(payload, values['host'], values['url']) != values:
             raise ValueError('Invalid prepared installation credentials')
-        saved = self.request(['item', 'create', '--vault', self.vault], payload)
+        saved = self.request(['item', 'create', '-', '--vault', self.vault], payload)
         verified = self.request(['item', 'get', saved['id'], '--vault', self.vault])
         if credentials(verified, values['host'], values['url']) != values:
             raise ValueError('Unable to verify persisted installation credentials')
