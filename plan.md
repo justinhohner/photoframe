@@ -176,7 +176,8 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - [x] Obtain Justin’s explicit exception for an isolated libwebp rebuild; retain Piwheels Python dependencies.
 - [x] Write/run failing real-device regression plus local source/build/readiness contracts before implementation.
 - [x] Prepare pinned-source, non-root Debian build and private format verification; initial/CD activation gates.
-- [ ] Obtain a quiet Pi window, build/inspect logs and staged artifacts, run device regression green, then install and verify repeat apply.
+- [x] Obtain Justin’s quiet-window and #23 commit-message approval.
+- [ ] Finish native build, inspect logs/staged artifacts, run device regression green, then install and verify repeat apply.
 - [ ] Repeat the #19 baseline in a controlled window, publish results and agree acceptance budgets.
 - [ ] Resume #11–#18 in dependency order, each change tests-first.
 - Timing cohort during active apt-get is diagnostic only. #20 automatic deployment remains unfinished and must not be silently dropped.
