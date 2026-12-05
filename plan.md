@@ -21,6 +21,6 @@ This Python Django 4.0 project to display and manage access to images. Access to
 - [x] #1 Write failing access-control/CSRF tests, restrict management endpoints, verify.
 - [x] #2 Write failing path/token tests, confine downloads and replace pickle, verify.
 - [ ] #3 Test and harden settings, startup, and administrator provisioning.
-- [ ] #4 Upgrade supported dependencies, audit, and verify regressions.
+- [x] #4 Upgrade supported dependencies, audit, and verify regressions.
 - [ ] Run coverage and deployment checks; review and commit changes.
 - Deferred: Ansible (#9), performance (#10), maintainability follow-ups (#5–#8).

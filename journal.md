@@ -13,3 +13,8 @@
 - Token persistence uses Google JSON credentials. Pickle files are ignored; reauthentication is required.
 - Confirmed password destination: Private vault (tcso2dal7mgdpdch6bzva6e2vu) in personal account my.1password.com. No production password is generated before installation.
 - Commit messages approved by Justin for scoped security commits.
+
+- Runtime baseline now uses Django 5.2.20, Pillow 13.0.0, current Google libraries, Gunicorn, and WhiteNoise with hash-locked requirements. Runtime and development dependency audits report no known vulnerabilities.
+- Django deployment checks pass with zero issues and no silenced checks. Docker smoke test passes on Python 3.13 as a nonroot user; administrator provisioning is explicit.
+- User confirms access primarily from LAN plus Tailscale; TLS/binding remains installer configuration work. User is resolving Raspberry Pi model/OS identification separately.
+- Browser regression uncovered a credential file-selector failure; investigate JavaScript initialization before changing handlers.
