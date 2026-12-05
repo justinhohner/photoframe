@@ -69,7 +69,7 @@ class GitHubApp:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--config', required=True)
-    parser.add_argument('operation', choices=['register', 'remove'])
+    parser.add_argument('operation', choices=['register', 'remove', 'runs'])
     parser.add_argument('value')
     args = parser.parse_args()
     try:
@@ -77,8 +77,14 @@ def main():
         app = GitHubApp(**configuration)
         if args.operation == 'register':
             print(json.dumps(app.register_runner(args.value)))
-        else:
+        elif args.operation == 'remove':
             app.remove_runner(int(args.value))
+        else:
+            if args.value not in ['ci.yml', 'build.yml']:
+                raise ValueError('Unknown workflow')
+            result = app.request('GET', '/repos/' + app.repository + '/actions/workflows/' + args.value
+                + '/runs?branch=main&event=push&per_page=20', missing_ok=True)
+            print(json.dumps(result or {'workflow_runs': []}))
     except RuntimeError as error:
         parser.exit(1, str(error) + '\n')
     except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError):

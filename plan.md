@@ -122,3 +122,13 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - [x] Replace compiler deployment with controller preparation, strict wheel transfer/install hashes, normal pip consistency checks, and existing native readiness checks.
 - [ ] Complete regression/coverage/audits, real Pi apply, verified HTTPS administrator login, and same-revision repeat apply.
 - Photo display remains a separate future playbook. Application services and generated personal-vault credentials remain the current objective.
+
+### Automatic deployment — Agent Scratch Space
+
+- [x] Validate actual isolated build, artifact publication, and single-job guest teardown/replacement.
+- [x] Add tests-first exact-current-main admission using both successful workflows.
+- [x] Integrate approved Piwheels installer and update dependency audit gates.
+- [ ] Implement unprivileged release staging and bounded root activation; no unrestricted Pi sudo.
+- [ ] Provision separate server2 deployment identity and protected timer; verify real successful/failing delivery.
+- [ ] Configure repository merge gates, finish reviewable PR, and verify main deployment.
+- Installer session is still changing the Pi. Keep this session’s Pi work read-only until it finishes.

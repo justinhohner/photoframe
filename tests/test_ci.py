@@ -34,8 +34,11 @@ def test_ci_runs_real_tests_audits_and_integration():
     jobs = workflow()['jobs']
     commands = {name: '\n'.join(step.get('run', '') for step in job.get('steps', [])) for name, job in jobs.items()}
     assert 'python -m pytest -q --cov-fail-under=90' in commands['tests']
-    for lock in ['requirements-dev.txt', 'ansible/requirements.txt', 'ansible/files/pip.txt', 'ansible/files/build.txt']:
+    for lock in ['requirements-dev.txt', 'ansible/requirements.txt', 'ansible/files/pip.txt']:
         assert 'pip_audit -r ' + lock + ' --require-hashes --disable-pip' in commands['audit']
+    for line in commands['audit'].splitlines():
+        if 'pip_audit -r ' in line:
+            assert (ROOT / line.split(' -r ', 1)[1].split()[0]).is_file()
     assert 'playwright install --with-deps chrome' in commands['integration']
     assert 'tests/test_container.py tests/test_installer_proxy.py -m container --no-cov -q' in commands['integration']
     assert set(jobs['required']['needs']) == {'tests', 'audit', 'integration'}

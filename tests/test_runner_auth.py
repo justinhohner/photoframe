@@ -53,6 +53,13 @@ def github_endpoint(app_key):
             self.end_headers()
             self.wfile.write(json.dumps(result).encode())
 
+        def do_GET(self):
+            assert self.headers['Authorization'] == 'Bearer installation-token'
+            requests.append((self.path, None))
+            self.send_response(404 if '/build.yml/' in self.path else 200)
+            self.end_headers()
+            self.wfile.write(b'{"workflow_runs": []}')
+
         def do_DELETE(self):
             requests.append((self.path, None))
             self.send_response(404 if self.path.endswith('/789') else 403)
@@ -148,3 +155,18 @@ def test_missing_cli_configuration_is_sanitized(tmp_path, monkeypatch, capsys):
     output = capsys.readouterr()
     assert output.out == ''
     assert output.err == 'Runner configuration or signing failed\n'
+
+
+@pytest.mark.parametrize('workflow', ['ci.yml', 'build.yml'])
+def test_runner_cli_reads_main_workflow_results(app_key, github_endpoint, tmp_path, monkeypatch, capsys, workflow):
+    import sys
+    from installation.github import main
+    configuration = tmp_path / 'app.json'
+    configuration.write_text(json.dumps({'app_id': '123', 'installation_id': '456',
+        'repository': 'justinhohner/photoframe', 'private_key': str(app_key[1]), 'endpoint': github_endpoint[0]}))
+    monkeypatch.setattr(sys, 'argv', ['github', '--config', str(configuration), 'runs', workflow])
+    main()
+    output = capsys.readouterr()
+    assert json.loads(output.out) == {'workflow_runs': []}
+    assert output.err == ''
+    assert github_endpoint[1][-1][0] == '/repos/justinhohner/photoframe/actions/workflows/' + workflow + '/runs?branch=main&event=push&per_page=20'
