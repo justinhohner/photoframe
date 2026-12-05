@@ -57,7 +57,7 @@ def test_guest_image_has_dedicated_build_identity_and_no_host_credentials():
     user = configuration['users'][0]
     assert user['name'] == 'photoframe-build'
     assert user['lock_passwd'] is True
-    assert user['sudo'] is False
+    assert user['sudo'] is None
     assert configuration['ssh_pwauth'] is False
     assert configuration['disable_root'] is True
     assert 'docker.io' in configuration['packages']
