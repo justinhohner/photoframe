@@ -111,3 +111,14 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Hosted CI green on draft PR https://github.com/justinhohner/photoframe/pull/21 after reproducing/fixing Python3.13 SQLite fixture connection leaks. GitHub App `justinhohner-photoframe-runner` (6074870), installation189427368, approved at browser action time with Administration write/Actions read/Metadata read, installed only on photoframe; private key root-only on server2. Actual App authentication/repository scope verified. Guest-image build and single-job lifecycle integration are in progress.
 
 - Disposable runner is online after tests-first fixes for supported console/cache paths and empty jq payload generation. Build workflow packages committed runtime source plus checksum, uses no deployment environment/secrets, and runs the coverage gate. Actual job execution/teardown and automatic Pi deployment remain pending.
+- Source installer regression gate after PATH and temporary-directory fixes:165 passed,96.34 percent aggregate coverage; each installation helper98 percent. CFFI and Pillow built on the actual ARMv6 Pi. Cryptography source compilation is in progress. Personal vault inspection succeeds and confirms no production item exists yet.
+
+### Prebuilt dependency installation — Agent Scratch Space
+
+- Justin explicitly selected the prebuilt approach after discussing recurring source compilation costs. Source-build deployment tasks and their corresponding source-only contracts are superseded by this decision; source implementation remains in Git history.
+- Cryptography compilation was stopped intentionally with SIGTERM after about two hours. CFFI/Pillow source outputs remain inactive; no production credentials were created.
+- [x] Add failing tests for deterministic compatibility correction, original hash validation, and unchanged package payloads; implement and verify green.
+- [x] Verify the helper against all three real hash-pinned Piwheels artifacts; every package/binary payload byte is preserved.
+- [x] Replace compiler deployment with controller preparation, strict wheel transfer/install hashes, normal pip consistency checks, and existing native readiness checks.
+- [ ] Complete regression/coverage/audits, real Pi apply, verified HTTPS administrator login, and same-revision repeat apply.
+- Photo display remains a separate future playbook. Application services and generated personal-vault credentials remain the current objective.

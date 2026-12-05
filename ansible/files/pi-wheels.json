@@ -1,0 +1,74 @@
+[
+  {
+    "package": "cryptography",
+    "version": "51.0.1",
+    "filename": "cryptography-51.0.1-cp313-abi3-linux_armv6l.whl",
+    "url": "https://www.piwheels.org/simple/cryptography/cryptography-51.0.1-cp313-abi3-linux_armv6l.whl",
+    "sha256": "8c848649b0b7f92b8c90df503120d98c14879257892dc05896c0e9d36df638f1",
+    "apt_dependencies": [
+      "libatomic1",
+      "libc6",
+      "libgcc-s1",
+      "libssl3t64",
+      "libzstd1",
+      "zlib1g"
+    ],
+    "metadata_platform": "linux_armv7l"
+  },
+  {
+    "package": "pillow",
+    "version": "13.0.0",
+    "filename": "pillow-13.0.0-cp313-cp313-linux_armv6l.whl",
+    "url": "https://www.piwheels.org/simple/pillow/pillow-13.0.0-cp313-cp313-linux_armv6l.whl",
+    "sha256": "df29f75f2d1ff2caa47e29f4f3ba21490b92c6b212589e272aa3f2ff1619c1bb",
+    "apt_dependencies": [
+      "libabsl20240722",
+      "libaom3",
+      "libatomic1",
+      "libavif16",
+      "libbrotli1",
+      "libbz2-1.0",
+      "libc6",
+      "libdav1d7",
+      "libdeflate0",
+      "libfreetype6",
+      "libgav1-1",
+      "libgcc-s1",
+      "libjbig0",
+      "libjpeg62-turbo",
+      "liblcms2-2",
+      "liblerc4",
+      "liblzma5",
+      "libopenjp2-7",
+      "libpng16-16t64",
+      "librav1e0.7",
+      "libsharpyuv0",
+      "libstdc++6",
+      "libsvtav1enc2",
+      "libtiff6",
+      "libwebp7",
+      "libwebpdemux2",
+      "libwebpmux3",
+      "libxau6",
+      "libxcb1",
+      "libxdmcp6",
+      "libyuv0",
+      "libzstd1",
+      "zlib1g"
+    ],
+    "metadata_platform": "linux_armv7l"
+  },
+  {
+    "package": "cffi",
+    "version": "2.1.1",
+    "filename": "cffi-2.1.1-cp313-cp313-linux_armv6l.whl",
+    "url": "https://www.piwheels.org/simple/cffi/cffi-2.1.1-cp313-cp313-linux_armv6l.whl",
+    "sha256": "7306d523fb4ee4a21d774e48880c85b151b3855012e15bc04d4cf764bb247d94",
+    "apt_dependencies": [
+      "libc6",
+      "libffi8",
+      "libgcc-s1"
+    ],
+    "metadata_platform": "linux_armv7l"
+  }
+]

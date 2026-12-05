@@ -67,9 +67,10 @@ OS updates do not automatically reboot the Pi. The final report shows whether th
 
 ## Dependencies and verification
 
-The runtime lock is `requirements.txt`. `files/native-sources.json` pins the CFFI, Pillow, and cryptography source archives to hashes in that lock. The installer builds them on the Pi as `photoframe-build`, with one compiler job at a time. Build tools have a separate hash lock in `files/build.txt`; the Maturin frontend uses its official ARMv6 wheel. Application native dependencies are compiled from source without editing compatibility metadata.
+The runtime lock is `requirements.txt`. For 32-bit ARM, `files/pi-wheels.json` pins the published Piwheels ARMv6 artifacts and their native runtime libraries. The controller verifies their original hashes, checks package identity and archive integrity, and uses the pinned `wheel tags` command to correct compatibility metadata. Every package and binary payload byte must match the published archive; only WHEEL platform tags and RECORD metadata may differ. The prepared wheels must pass the target platform checks and are installed with their generated SHA-256 hashes. Standard `pip check` and native-library tests run before credential creation and service activation. AArch64 installations use official PyPI wheels directly.
 
-Build outputs are cached under `/var/cache/photoframe-build`. Source pins, build tooling, compiler/header package versions, and the detected Python/CPU determine the cache directory. Built wheels must have matching filename/internal tags, package versions, valid RECORD hashes, and compatible platform tags. Their generated hashes are checked again during application installation. Initial compilation on a Pi Zero W can take substantial time. Repeated installation reuses verified outputs.
+Published and prepared artifacts are cached privately under `~/.cache/photoframe/wheels` on the controller. Metadata correction is deterministic, so repeat installation preserves artifact hashes. Dependency updates download and prepare wheels without compiling on the Pi. OS library security updates are managed through APT and do not require rebuilding these wheels. When updating native dependency pins, verify the published ARMv6 aliases, their matching ARMv7 metadata, hashes, native library requirements, and operation on the target Pi.
+
 Controller and virtual-environment installer tooling have separate locks: `ansible/requirements.txt` and `ansible/files/pip.txt`. Refresh their input files using `uv pip compile --generate-hashes`, with Python 3.12 for the controller and Python 3.13 for Pi tooling.
 
 ```sh
@@ -77,8 +78,9 @@ Controller and virtual-environment installer tooling have separate locks: `ansib
 .venv/bin/python -m pytest tests/test_container.py tests/test_installer_proxy.py -m container --no-cov -q
 .venv/bin/pip-audit -r requirements-dev.txt --require-hashes --disable-pip
 .venv/bin/python -m pytest tests/test_installer_live_vault.py -m vault --no-cov -q
+.venv/bin/python -m pytest tests/test_installer_device.py -m device --no-cov -q
 ```
 
-Unit tests isolate external API boundaries. The proxy integration test uses actual Nginx, Gunicorn, TLS, and SQLite; the browser test uses the actual application. The opt-in vault contract test uses the real 1Password CLI dry-run and confirms that no preview item is created. Full device installation and real vault persistence are validated when the playbook is applied to the Pi.
+Unit tests isolate external API boundaries. The proxy integration test uses actual Nginx, Gunicorn, TLS, and SQLite; the browser test uses the actual application. The opt-in vault contract test uses the real 1Password CLI dry-run and confirms that no preview item is created. The opt-in device test uses the real personal vault entry, fetched device certificate, and administrator login over verified HTTPS. Run it after applying the playbook to the configured Pi.
 
 The locked Ansible controller currently emits an upstream DSA import deprecation warning with cryptography 51. The syntax/task tests capture and validate this specific warning; other output is not suppressed. SSH uses the configured keys and retains host-key verification.

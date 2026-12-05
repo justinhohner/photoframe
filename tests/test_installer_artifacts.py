@@ -1,5 +1,5 @@
 # ABOUTME: Verifies deployment artifacts against locked dependencies and real tooling.
-# ABOUTME: Checks that installer templates and ARMv6 wheels retain security controls.
+# ABOUTME: Checks installer templates, database backups, and native dependency readiness.
 import json
 import copy
 import re
