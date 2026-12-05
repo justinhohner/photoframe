@@ -61,3 +61,7 @@ staticfiles/
 # Temporary
 *.tmp
 *.temp
+data/token.json
+.coverage
+htmlcov/
+.pytest_cache/

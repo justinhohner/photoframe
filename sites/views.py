@@ -1,15 +1,31 @@
 from django.shortcuts import render, redirect
 from django.contrib import messages
 from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.views.decorators.http import require_POST
+from functools import wraps
 from sites.services import GoogleDriveService
 from sites.models import GoogleDriveConfig
+from sites.credentials import save_private_file, validate_client_config
 import json
-import pickle
 from pathlib import Path
 from django.conf import settings
 
 
+def configuration_access(view):
+    @login_required(login_url='admin:login')
+    @wraps(view)
+    def authorized(request, *args, **kwargs):
+        user = request.user
+        if not user.is_active or not user.is_staff or not user.has_perm('sites.change_googledriveconfig'):
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+    return authorized
+
+
+@configuration_access
+@require_POST
 def authenticate_google_drive(request):
     """Initiate Google Drive OAuth flow"""
     try:
@@ -27,6 +43,7 @@ def authenticate_google_drive(request):
     return redirect('admin:sites_googledriveconfig_changelist')
 
 
+@configuration_access
 def test_connection(request):
     """Test Google Drive connection via AJAX"""
     try:
@@ -47,20 +64,24 @@ def test_connection(request):
         return JsonResponse({'success': False, 'error': str(e)})
 
 
-@csrf_exempt
+@configuration_access
+@require_POST
 def upload_credentials(request):
     """Handle credentials file upload"""
     if request.method == 'POST' and request.FILES.get('credentials_file'):
         try:
             uploaded_file = request.FILES['credentials_file']
-            
+            if uploaded_file.size > 65536:
+                raise ValueError('Credential file is too large')
+            content = uploaded_file.read(65537)
+            validate_client_config(json.loads(content))
+
             # Save to data directory
             data_dir = Path(settings.BASE_DIR) / 'data'
-            data_dir.mkdir(exist_ok=True)
+            data_dir.mkdir(exist_ok=True, mode=0o700)
             
             credentials_path = data_dir / 'credentials.json'
-            with open(credentials_path, 'wb') as f:
-                f.write(uploaded_file.read())
+            save_private_file(credentials_path, content)
             
             return JsonResponse({
                 'success': True,
@@ -68,16 +89,20 @@ def upload_credentials(request):
                 'path': str(credentials_path)
             })
             
-        except Exception as e:
-            return JsonResponse({'success': False, 'error': str(e)})
-    
-    return JsonResponse({'success': False, 'error': 'No file uploaded'})
+        except (ValueError, UnicodeDecodeError):
+            return JsonResponse({'success': False, 'error': 'Invalid Google OAuth credentials'}, status=400)
+        except OSError:
+            return JsonResponse({'success': False, 'error': 'Unable to save credentials'}, status=500)
+
+    return JsonResponse({'success': False, 'error': 'No file uploaded'}, status=400)
 
 
+@configuration_access
+@require_POST
 def clear_token(request):
     """Clear stored OAuth token"""
     try:
-        token_path = Path(settings.BASE_DIR) / 'data' / 'token.pickle'
+        token_path = Path(settings.BASE_DIR) / 'data' / 'token.json'
         if token_path.exists():
             token_path.unlink()
         
