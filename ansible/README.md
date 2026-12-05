@@ -91,3 +91,15 @@ Controller and virtual-environment installer tooling have separate locks: `ansib
 Unit tests isolate external API boundaries. The proxy integration test uses actual Nginx, Gunicorn, TLS, and SQLite; the browser test uses the actual application. The opt-in vault contract test uses the real 1Password CLI dry-run and confirms that no preview item is created. The opt-in device test uses the real personal vault entry, fetched device certificate, and administrator login over verified HTTPS. Run it after applying the playbook to the configured Pi.
 
 The locked Ansible controller currently emits an upstream DSA import deprecation warning with cryptography 51. The syntax/task tests capture and validate this specific warning; other output is not suppressed. SSH uses the configured keys and retains host-key verification.
+
+## Local HDMI kiosk
+
+With the application installed and the Pi logged into its labwc desktop, run:
+
+```sh
+.venv/bin/ansible-playbook -i ansible/inventory.yml ansible/kiosk.yml
+```
+
+The playbook installs Cog, adds the device's public certificate to the Pi's trust store, and starts the fullscreen slideshow in the inventory user's Wayland session. Labwc starts the user service on subsequent desktop logins. On a Pi configured for desktop auto-login, this happens at boot. Rerun the kiosk playbook after the application installer renews the device certificate.
+
+To exit the current kiosk session from SSH, run `systemctl --user stop photoframe-kiosk.service` as the desktop user. To disable startup, also remove the marked Photo Frame block in `~/.config/labwc/autostart`.
