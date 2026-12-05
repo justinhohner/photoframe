@@ -70,7 +70,7 @@ This Python Django 5.2 project to display and manage access to images. Access to
 ### Installer validation
 
 - Actual Pi preflight: Raspberry Pi Zero W Rev 1.1, ARMv6, Raspbian 13 Trixie, Python 3.13.5; changed=0 and failed=0.
-- All 31 locked ARMv6/Python 3.13 runtime wheels resolve with hash verification and without compilation.
+- Initial ARMv6 wheel download/hash verification succeeded, but three Piwheels artifacts had filename/internal platform tag mismatches and failed pip consistency checks. Justin selected source builds of CFFI, Pillow, and cryptography instead of metadata normalization.
 - Native HTTPS integration uses real Nginx, Gunicorn, TLS, SQLite, Unix permissions, and systemd unit validation. Browser integration uses the actual app and database. Both pass.
 - Python regression coverage includes installation helpers. Controller/runtime/installer dependency audits report no known vulnerabilities.
 - 1Password payload uses official built-in field purposes and human-readable custom labels; server-assigned field IDs are supported by the current protocol. No production vault item has been created.
@@ -82,3 +82,5 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Initial apply stopped at pip consistency checking, before credentials or activation.
 - Implementing isolated, single-job builds of hash-verified CFFI/Pillow/cryptography archives; genuine official Maturin build frontend.
 - Pending: source build integration, full regression/coverage/audits, real Pi build/apply, HTTPS login, repeat apply.
+
+- Source-build implementation committed as `271e620`; 162 tests pass, aggregate coverage 96.34 percent, source helper coverage 98 percent. Build-tool and development lock audits report no known vulnerabilities. Real Pi toolchain installation completed; source compilation and final device validation remain in progress.
