@@ -1,5 +1,5 @@
 # ABOUTME: Configures the local HDMI slideshow independently of the application installer.
-# ABOUTME: Starts Cog inside the existing Raspberry Pi OS Wayland desktop.
+# ABOUTME: Starts the slideshow inside the existing Raspberry Pi OS Wayland desktop.
 - name: Configure the Photo Frame kiosk
   hosts: photoframes
   gather_facts: false
@@ -31,9 +31,9 @@
         that: kiosk_runtime.files | selectattr('issock') | list | length == 1
         fail_msg: Log into the local labwc desktop before applying kiosk mode.
 
-    - name: Install the Wayland kiosk browser
+    - name: Install the native Wayland slideshow dependencies
       ansible.builtin.apt:
-        name: cog
+        name: [python3-gi, gir1.2-gtk-3.0]
         state: present
         update_cache: true
         cache_valid_time: 3600
@@ -52,6 +52,15 @@
     - name: Refresh the Pi certificate store
       ansible.builtin.command: update-ca-certificates
       when: kiosk_trust.changed
+
+    - name: Install the native slideshow
+      ansible.builtin.copy:
+        src: photoframe-slideshow.py
+        dest: /usr/local/bin/photoframe-slideshow
+        owner: root
+        group: root
+        mode: '0644'
+      register: kiosk_viewer
 
     - name: Install the user kiosk service
       ansible.builtin.copy:
@@ -101,4 +110,4 @@
             name: photoframe-kiosk.service
             scope: user
             daemon_reload: "{{ kiosk_unit.changed }}"
-            state: "{{ 'restarted' if (kiosk_unit.changed or kiosk_trust.changed) else 'started' }}"
+            state: "{{ 'restarted' if (kiosk_unit.changed or kiosk_trust.changed or kiosk_viewer.changed) else 'started' }}"

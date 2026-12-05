@@ -100,6 +100,6 @@ With the application installed and the Pi logged into its labwc desktop, run:
 .venv/bin/ansible-playbook -i ansible/inventory.yml ansible/kiosk.yml
 ```
 
-The playbook installs Cog, adds the device's public certificate to the Pi's trust store, and starts the fullscreen slideshow in the inventory user's Wayland session. Cog uses software rendering to support the Pi Zero W graphics stack. Labwc starts the user service on subsequent desktop logins. On a Pi configured for desktop auto-login, this happens at boot. Rerun the kiosk playbook after the application installer renews the device certificate.
+The playbook installs the GTK slideshow dependencies, adds the device's public certificate to the Pi's trust store, and starts the fullscreen viewer in the inventory user's existing Wayland session. The viewer reads a photo catalogue over local HTTPS and displays one cached photo at a time. Labwc starts the service on desktop login. When desktop auto-login is configured, this happens at boot. Rerun the kiosk playbook after the application installer renews the device certificate.
 
 To exit the current kiosk session from SSH, run `systemctl --user stop photoframe-kiosk.service` as the desktop user. To disable startup, also remove the marked Photo Frame block in `~/.config/labwc/autostart`.

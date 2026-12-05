@@ -25,8 +25,7 @@ def test_kiosk_is_a_separate_playbook():
 
 def test_kiosk_service_uses_fullscreen_and_verified_loopback_https():
     unit = (ANSIBLE / 'files/photoframe-kiosk.service').read_text()
-    assert 'Environment=COG_PLATFORM_WL_VIEW_FULLSCREEN=1' in unit
-    assert 'Environment=LIBGL_ALWAYS_SOFTWARE=1' in unit
-    assert 'ExecStart=/usr/bin/cog --platform=wl https://127.0.0.1/kiosk/' in unit
+    assert 'Environment=GDK_BACKEND=wayland' in unit
+    assert 'ExecStart=/usr/bin/python3 /usr/local/bin/photoframe-slideshow' in unit
     assert 'ignore' not in unit
     assert 'Restart=on-failure' in unit
