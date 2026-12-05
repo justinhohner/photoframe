@@ -5,4 +5,3 @@ pytest-cov>=7,<8
 pip-audit>=2,<3
 playwright>=1,<2
 -r ansible/requirements.in
-wheel>=0.48

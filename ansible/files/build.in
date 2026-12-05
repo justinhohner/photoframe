@@ -1,8 +1,0 @@
-# ABOUTME: Declares tooling for native dependency source builds.
-# ABOUTME: Uses a pinned frontend with genuine ARMv6 wheels.
-setuptools>=77
-wheel>=0.48
-maturin>=1.14.1,<2
-pybind11
-packaging
-pycparser==3.12

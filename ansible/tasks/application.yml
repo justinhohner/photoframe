@@ -8,13 +8,13 @@
     lock_timeout: 300
   when: photoframe_update_os | bool
 
-- name: Read native dependency source manifest
+- name: Read native dependency wheel manifest
   ansible.builtin.set_fact:
-    photoframe_sources: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/files/native-sources.json') | from_json }}"
+    photoframe_wheels: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/files/pi-wheels.json') | from_json }}"
 
-- name: Collect native dependency build requirements
+- name: Collect native runtime library requirements
   ansible.builtin.set_fact:
-    photoframe_native_packages: "{{ photoframe_sources | map(attribute='build_packages') | flatten | unique | list }}"
+    photoframe_native_packages: "{{ (photoframe_wheels | map(attribute='apt_dependencies') | flatten | unique | list) if photoframe_platform.architecture in ['armv6l', 'armv7l'] else [] }}"
 
 - name: Install Python, HTTPS, and native runtime dependencies
   ansible.builtin.apt:
@@ -129,8 +129,9 @@
   environment:
     PIP_CONFIG_FILE: /dev/null
 
-- name: Build native application dependencies from source
-  ansible.builtin.import_tasks: sources.yml
+- name: Prepare prebuilt native application dependencies
+  ansible.builtin.import_tasks: wheels.yml
+  when: photoframe_platform.architecture in ['armv6l', 'armv7l']
 
 - name: Install hash-locked application dependencies
   ansible.builtin.pip:
@@ -159,9 +160,10 @@
 
 - name: Record verified native installation
   ansible.builtin.copy:
-    content: "{{ photoframe_built_lock.stdout }}\n"
+    content: "{{ photoframe_wheel_lock }}\n"
     dest: '{{ photoframe_release }}/.native-installed'
     mode: '0644'
+  when: photoframe_wheel_lock is defined
 
 - name: Prepare installation credentials on the controller
   ansible.builtin.command:

@@ -86,3 +86,13 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Source-build implementation committed as `271e620`; 162 tests pass, aggregate coverage 96.34 percent, source helper coverage 98 percent. Build-tool and development lock audits report no known vulnerabilities. Real Pi toolchain installation completed; source compilation and final device validation remain in progress.
 
 - Source installer regression gate after PATH and temporary-directory fixes:165 passed,96.34 percent aggregate coverage; each installation helper98 percent. CFFI and Pillow built on the actual ARMv6 Pi. Cryptography source compilation is in progress. Personal vault inspection succeeds and confirms no production item exists yet.
+
+### Prebuilt dependency installation — Agent Scratch Space
+
+- Justin explicitly selected the prebuilt approach after discussing recurring source compilation costs. Source-build deployment tasks and their corresponding source-only contracts are superseded by this decision; source implementation remains in Git history.
+- Cryptography compilation was stopped intentionally with SIGTERM after about two hours. CFFI/Pillow source outputs remain inactive; no production credentials were created.
+- [x] Add failing tests for deterministic compatibility correction, original hash validation, and unchanged package payloads; implement and verify green.
+- [x] Verify the helper against all three real hash-pinned Piwheels artifacts; every package/binary payload byte is preserved.
+- [x] Replace compiler deployment with controller preparation, strict wheel transfer/install hashes, normal pip consistency checks, and existing native readiness checks.
+- [ ] Complete regression/coverage/audits, real Pi apply, verified HTTPS administrator login, and same-revision repeat apply.
+- Photo display remains a separate future playbook. Application services and generated personal-vault credentials remain the current objective.
