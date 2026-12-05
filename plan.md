@@ -169,3 +169,14 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Public certificate:ansible/certificates/piframe.crt (ignored generated artifact). Client devices must trust this certificate. The HTTPS private key remains on the Pi.
 - Signing-key exposure fixed in issue22. The initial signing key was invalidated by verified rotation; the current key is absent from sudo setup logs/public unit properties. Audit logs were preserved.
 - Display configuration remains a separate future playbook. Performance work remains deferred.
+
+### Native WebP compatibility — Agent Scratch Space (#23)
+
+- [x] Capture real SIGILL, identify system-library instruction and matching upstream runtime-dispatch bug.
+- [x] Obtain Justin’s explicit exception for an isolated libwebp rebuild; retain Piwheels Python dependencies.
+- [x] Write/run failing real-device regression plus local source/build/readiness contracts before implementation.
+- [x] Prepare pinned-source, non-root Debian build and private format verification; initial/CD activation gates.
+- [ ] Obtain a quiet Pi window, build/inspect logs and staged artifacts, run device regression green, then install and verify repeat apply.
+- [ ] Repeat the #19 baseline in a controlled window, publish results and agree acceptance budgets.
+- [ ] Resume #11–#18 in dependency order, each change tests-first.
+- Timing cohort during active apt-get is diagnostic only. #20 automatic deployment remains unfinished and must not be silently dropped.

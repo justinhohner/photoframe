@@ -103,6 +103,17 @@
         argv: ['{{ photoframe_release }}/venv/bin/python', -c, 'from cryptography.hazmat.bindings import _rust; import _cffi_backend; from PIL import _imaging']
       changed_when: false
 
+    - name: Transfer the decoded-format readiness check
+      ansible.builtin.copy:
+        src: '{{ playbook_dir }}/../installation/native.py'
+        dest: '{{ photoframe_release }}/native.py'
+        mode: '0644'
+
+    - name: Verify release image formats
+      ansible.builtin.command:
+        argv: ['{{ photoframe_release }}/venv/bin/python', '{{ photoframe_release }}/native.py']
+      changed_when: false
+
     - name: Mark verified native installation
       ansible.builtin.copy:
         content: '{{ photoframe_wheel_lock }}{{ "\n" }}'
