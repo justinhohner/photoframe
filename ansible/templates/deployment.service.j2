@@ -1,0 +1,19 @@
+# ABOUTME: Admits successful main revisions using credentials outside build guests.
+# ABOUTME: Runs application delivery through a separate unprivileged account.
+[Unit]
+Description=Photo frame deployment admission
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /usr/local/lib/photoframe-runner/check-deployment.sh
+TimeoutStartSec=3600
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/photoframe-deployment /var/lib/photoframe-deploy /run
+RestrictSUIDSGID=true
+

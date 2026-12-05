@@ -1,0 +1,103 @@
+# ABOUTME: Installs the administrator-reviewed boundary for application-only delivery.
+# ABOUTME: Grants a dedicated SSH identity only the fixed activation command as root.
+- name: Prepare the device for bounded application deployment
+  hosts: photoframes
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Require a dedicated deployment public key
+      ansible.builtin.assert:
+        that:
+          - deployment_public_key is defined
+          - deployment_public_key is match('^ssh-ed25519 [A-Za-z0-9+/]+=*( [^\r\n]+)?$')
+
+    - name: Require completed personal-vault-backed installation
+      ansible.builtin.stat:
+        path: /etc/photoframe/environment
+      register: deployment_environment
+
+    - name: Check installation readiness
+      ansible.builtin.assert:
+        that: deployment_environment.stat.exists
+        fail_msg: Complete the administrator-run installer before enabling application delivery.
+
+    - name: Create dedicated deployment group
+      ansible.builtin.group:
+        name: photoframe-deploy
+        system: true
+
+    - name: Create unprivileged device deployment identity
+      ansible.builtin.user:
+        name: photoframe-deploy
+        group: photoframe-deploy
+        system: true
+        create_home: true
+        home: /var/lib/photoframe-deploy
+        shell: /bin/bash
+        password_lock: true
+
+    - name: Protect the deployment SSH directory
+      ansible.builtin.file:
+        path: /var/lib/photoframe-deploy/.ssh
+        state: directory
+        owner: photoframe-deploy
+        group: photoframe-deploy
+        mode: '0700'
+
+    - name: Authorize only the separate server2 deployment key
+      ansible.builtin.copy:
+        content: 'restrict,from="192.168.1.179,100.115.94.1" {{ deployment_public_key }}{{ "\n" }}'
+        dest: /var/lib/photoframe-deploy/.ssh/authorized_keys
+        owner: photoframe-deploy
+        group: photoframe-deploy
+        mode: '0600'
+
+    - name: Create application release store
+      ansible.builtin.file:
+        path: /var/lib/photoframe-releases
+        state: directory
+        owner: root
+        group: photoframe-deploy
+        mode: '0775'
+
+    - name: Protect the activation program directory
+      ansible.builtin.file:
+        path: /usr/local/lib/photoframe-deploy
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install reviewed activation code
+      ansible.builtin.copy:
+        src: '{{ playbook_dir }}/../installation/activation.py'
+        dest: /usr/local/lib/photoframe-deploy/activation.py
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Grant only isolated execution of the bounded activation helper
+      ansible.builtin.copy:
+        content: 'photoframe-deploy ALL=(root) NOPASSWD: /usr/bin/python3 ^-I /usr/local/lib/photoframe-deploy/activation[.]py [0-9a-f]{40}${{ "\n" }}'
+        dest: /etc/sudoers.d/photoframe-deploy
+        owner: root
+        group: root
+        mode: '0440'
+        validate: /usr/sbin/visudo -cf %s
+
+    - name: Add the fixed deployment maintenance gate
+      ansible.builtin.lineinfile:
+        path: /etc/nginx/sites-available/photoframe
+        insertafter: '^    location / \{$'
+        line: '        if (-f /run/photoframe-maintenance) { return 503; }'
+      notify: Reload deployment proxy
+
+    - name: Validate device proxy configuration
+      ansible.builtin.command:
+        argv: [/usr/sbin/nginx, -t]
+      changed_when: false
+  handlers:
+    - name: Reload deployment proxy
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded

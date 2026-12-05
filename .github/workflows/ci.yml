@@ -1,0 +1,95 @@
+# ABOUTME: Validates changes on hosted runners without local infrastructure credentials.
+# ABOUTME: Gates regression coverage, dependency audits and real deployment integration.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Regression and coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install locked tooling and dependencies
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r ansible/files/pip.txt
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt
+          python -m pip check
+      - name: Run regression and installer validation
+        run: python -m pytest -q --cov-fail-under=90
+
+  audit:
+    name: Dependency audits
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install locked audit dependencies
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r ansible/files/pip.txt
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt
+      - name: Audit application and installer tooling
+        run: |
+          python -m pip_audit -r requirements-dev.txt --require-hashes --disable-pip
+          python -m pip_audit -r ansible/requirements.txt --require-hashes --disable-pip
+          python -m pip_audit -r ansible/files/pip.txt --require-hashes --disable-pip
+
+  integration:
+    name: Container browser and HTTPS integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - name: Install locked test dependencies and browser
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r ansible/files/pip.txt
+          python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt
+          python -m playwright install --with-deps chrome
+      - name: Exercise actual containers, browser and native HTTPS proxy
+        run: |
+          python -m pytest -q -m 'not vault and not device'
+          python -m coverage report --include='*/installation/activation.py' --fail-under=90
+
+  required:
+    name: Required CI gates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [tests, audit, integration]
+    if: ${{ always() }}
+    steps:
+      - name: Require every gate to pass
+        env:
+          TESTS: ${{ needs.tests.result }}
+          AUDIT: ${{ needs.audit.result }}
+          INTEGRATION: ${{ needs.integration.result }}
+        run: |
+          test "$TESTS" = success
+          test "$AUDIT" = success
+          test "$INTEGRATION" = success

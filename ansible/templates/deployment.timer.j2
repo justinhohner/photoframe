@@ -1,0 +1,12 @@
+# ABOUTME: Checks main after the previous deployment admission run completes.
+# ABOUTME: Prevents overlapping release operations through one fixed service.
+[Unit]
+Description=Check photo frame deployment readiness
+
+[Timer]
+OnBootSec=120
+OnUnitInactiveSec=60
+Unit=photoframe-deployment.service
+
+[Install]
+WantedBy=timers.target

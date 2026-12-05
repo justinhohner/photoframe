@@ -39,7 +39,6 @@ db.sqlite3-journal
 .env.production
 
 # Docker
-.dockerignore
 
 # IDE
 .vscode/
@@ -61,3 +60,10 @@ staticfiles/
 # Temporary
 *.tmp
 *.temp
+data/token.json
+.coverage
+.coverage.*
+htmlcov/
+.pytest_cache/
+
+ansible/certificates/

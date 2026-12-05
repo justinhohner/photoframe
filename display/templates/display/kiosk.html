@@ -140,7 +140,7 @@
         {% if images %}
             <div class="image-container">
                 {% for image in images %}
-                    <img src="/static/{{ image }}" 
+                    <img src="{% url 'photo' image %}"
                          alt="Photo" 
                          class="photo-frame {% if forloop.first %}visible{% else %}hidden{% endif %}"
                          data-image-index="{{ forloop.counter0 }}"

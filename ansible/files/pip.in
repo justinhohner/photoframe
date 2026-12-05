@@ -1,0 +1,3 @@
+# ABOUTME: Defines the reviewed package installer used inside application virtual environments.
+# ABOUTME: Pins installer tooling independently from application libraries.
+pip>=26,<27

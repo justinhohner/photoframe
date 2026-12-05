@@ -1,10 +1,11 @@
 import os
-import pickle
+import json
 from pathlib import Path
 from googleapiclient.discovery import build
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
 from django.conf import settings
+from sites.credentials import load_token, save_token, save_private_file, validate_client_config
 
 
 class GoogleDriveService:
@@ -17,11 +18,10 @@ class GoogleDriveService:
     
     def _authenticate(self):
         creds = None
-        token_path = Path(settings.BASE_DIR) / 'data' / 'token.pickle'
+        token_path = Path(settings.DATA_DIR) / 'token.json'
         
         if token_path.exists():
-            with open(token_path, 'rb') as token:
-                creds = pickle.load(token)
+            creds = load_token(token_path)
         
         if not creds or not creds.valid:
             if creds and creds.expired and creds.refresh_token:
@@ -32,16 +32,16 @@ class GoogleDriveService:
                 
                 # For container usage, try to use existing credentials or create from service account
                 try:
-                    flow = InstalledAppFlow.from_client_secrets_file(
-                        self.credentials_file, self.SCOPES)
+                    with open(self.credentials_file) as source:
+                        config = validate_client_config(json.load(source))
+                    flow = InstalledAppFlow.from_client_config(config, self.SCOPES)
                     creds = flow.run_local_server(port=8080)
                 except Exception as e:
                     raise ValueError(f"Authentication failed: {str(e)}. "
                                    "For container usage, you may need to authenticate first "
-                                   "and copy the token.pickle file to /app/data/")
+                                   "and copy the token.json file to /app/data/")
             
-            with open(token_path, 'wb') as token:
-                pickle.dump(creds, token)
+            save_token(token_path, creds)
         
         self.service = build('drive', 'v3', credentials=creds)
     
@@ -83,13 +83,13 @@ class GoogleDriveService:
         return files
     
     def download_file(self, file_id, local_path):
-        request = self.service.files().get_media(fileId=file_id)
-        
         local_path = Path(local_path)
-        local_path.parent.mkdir(parents=True, exist_ok=True)
-        
-        with open(local_path, 'wb') as f:
-            downloader = request.execute()
-            f.write(downloader)
+        cache_dir = Path(settings.DATA_DIR) / 'images'
+        if (cache_dir.is_symlink() or local_path.is_symlink()
+                or local_path.parent.resolve() != cache_dir.resolve()
+                or local_path.suffix.lower() not in ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.tiff']):
+            raise ValueError('Download destination must be a file in the image cache')
+        request = self.service.files().get_media(fileId=file_id)
+        save_private_file(local_path, request.execute())
         
         return local_path

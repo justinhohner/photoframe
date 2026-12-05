@@ -2,13 +2,13 @@ services:
   web:
     build: .
     ports:
-      - "8001:8000"
+      - "127.0.0.1:8001:8000"
     volumes:
-      - .:/app
       - sqlite_data:/app/data
     environment:
-      - DEBUG=1
-      - SECRET_KEY=django-insecure-6(-u=@)j_paanjbj-w9t=_aupw1hjk*-yxf82umh(1+(a5efz@
+      SECRET_KEY: ${SECRET_KEY:?Set a random application secret}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:?Set explicit allowed hostnames}
+      PHOTOFRAME_HTTPS: ${PHOTOFRAME_HTTPS:-1}
 
 volumes:
   sqlite_data:

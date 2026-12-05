@@ -1,0 +1,10 @@
+# ABOUTME: Identifies the Raspberry Pi managed by the application installer.
+# ABOUTME: Uses SSH keys and keeps passwords outside inventory files.
+all:
+  children:
+    photoframes:
+      hosts:
+        piframe:
+          ansible_host: 192.168.1.52
+          ansible_user: justin
+          ansible_python_interpreter: /usr/bin/python3

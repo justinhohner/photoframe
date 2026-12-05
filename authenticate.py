@@ -1,11 +1,12 @@
 #!/usr/bin/env python
 """
 Authentication script for Google Drive API
-Run this locally to generate token.pickle file
+Run this locally to generate token.json file
 """
 import os
-import pickle
+import json
 from pathlib import Path
+from sites.credentials import load_token, save_token, validate_client_config
 from googleapiclient.discovery import build
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
@@ -14,11 +15,10 @@ SCOPES = ['https://www.googleapis.com/auth/drive.readonly']
 
 def authenticate():
     creds = None
-    token_path = 'token.pickle'
+    token_path = Path(os.environ.get('PHOTOFRAME_DATA_DIR', Path(__file__).resolve().parent / 'data')) / 'token.json'
     
     if os.path.exists(token_path):
-        with open(token_path, 'rb') as token:
-            creds = pickle.load(token)
+        creds = load_token(token_path)
     
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
@@ -29,12 +29,12 @@ def authenticate():
                 print(f"Credentials file {credentials_file} not found")
                 return None
             
-            flow = InstalledAppFlow.from_client_secrets_file(
-                credentials_file, SCOPES)
+            with open(credentials_file) as source:
+                config = validate_client_config(json.load(source))
+            flow = InstalledAppFlow.from_client_config(config, SCOPES)
             creds = flow.run_local_server(port=8080)
         
-        with open(token_path, 'wb') as token:
-            pickle.dump(creds, token)
+        save_token(token_path, creds)
     
     # Test the connection
     service = build('drive', 'v3', credentials=creds)
@@ -44,7 +44,7 @@ def authenticate():
     ).execute()
     
     print(f"Authentication successful! Found {len(results.get('files', []))} files")
-    print("Token saved to token.pickle - copy this file to your container's /app/data/ directory")
+    print("Token saved to token.json - copy this file to your container's /app/data/ directory")
     
     return creds
 

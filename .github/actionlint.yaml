@@ -1,0 +1,4 @@
+# ABOUTME: Registers the repository's isolated runner label for workflow validation.
+# ABOUTME: Retains actionlint checks for all other runner labels and workflow behavior.
+self-hosted-runner:
+  labels: [photoframe-build]

@@ -1,21 +1,14 @@
 #!/bin/bash
-set -e
+set -eu
+umask 077
 
 # Wait for database directory to be available
-mkdir -p /app/data
+mkdir -p data/images staticfiles
 
 # Run migrations
 python manage.py migrate
 
-# Create superuser if it doesn't exist
-python manage.py shell << EOF
-from django.contrib.auth.models import User
-if not User.objects.filter(username='admin').exists():
-    User.objects.create_superuser('admin', 'admin@example.com', 'admin123')
-    print('Superuser created')
-else:
-    print('Superuser already exists')
-EOF
+python manage.py collectstatic --noinput
 
 # Start the server
-exec python manage.py runserver 0.0.0.0:8000
+exec gunicorn photoframe.wsgi:application --bind "${PHOTOFRAME_BIND:-0.0.0.0:8000}" --workers 2 --access-logfile - --error-logfile -

@@ -1,0 +1,4 @@
+# ABOUTME: Defines the Ansible controller dependency baseline.
+# ABOUTME: Keeps installation orchestration separate from Raspberry Pi runtime dependencies.
+ansible-core>=2.20,<2.21
+wheel>=0.48

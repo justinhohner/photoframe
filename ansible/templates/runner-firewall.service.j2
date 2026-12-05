@@ -1,0 +1,14 @@
+# ABOUTME: Applies the dedicated guest firewall before build network startup.
+# ABOUTME: Persists VM isolation without replacing unrelated host firewall policy.
+[Unit]
+Description=Photo frame build guest firewall
+Before=libvirtd.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/photoframe-runner/firewall.nft
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
