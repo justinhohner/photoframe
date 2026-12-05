@@ -58,10 +58,10 @@ if (data / 'db.sqlite3').exists() and not backup.exists():
 """
 
 
-def application_command(command, release, environment, log):
+def application_command(command, environment, log):
     subprocess.run(['/usr/bin/setpriv', '--reuid=photoframe', '--regid=photoframe',
         '--clear-groups', '--no-new-privs', '--'] + command,
-        cwd=release, env=environment, stdin=subprocess.DEVNULL,
+        cwd='/', env=environment, stdin=subprocess.DEVNULL,
         stdout=log, stderr=subprocess.STDOUT, check=True, timeout=900)
 
 
@@ -104,11 +104,11 @@ def activate(revision):
         service('stop')
         with open('/var/log/photoframe-deployment.log', 'w') as log:
             application_command(['/usr/bin/python3', '-I', '-c', BACKUP_CODE,
-                '/var/lib/photoframe', revision], release, environment, log)
+                '/var/lib/photoframe', revision], environment, log)
             python = str(release / 'venv/bin/python')
             for arguments in [['check', '--deploy', '--fail-level', 'WARNING'],
                     ['migrate', '--noinput'], ['collectstatic', '--noinput']]:
-                application_command([python, 'manage.py'] + arguments, release, environment, log)
+                application_command([python, str(release / 'manage.py')] + arguments, environment, log)
             activate_pointer('/opt/photoframe/current', release)
             service('start')
             for attempt in range(30):

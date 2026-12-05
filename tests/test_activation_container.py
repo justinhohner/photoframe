@@ -124,6 +124,7 @@ from django.db import migrations
 
 def reject(apps, schema_editor):
     Path('/var/lib/photoframe/migration-uid').write_text(str(os.geteuid()))
+    Path('/var/lib/photoframe/migration-cwd').write_text(str(Path.cwd()))
     raise RuntimeError('Intentional deployment migration rejection')
 
 class Migration(migrations.Migration):
@@ -142,6 +143,7 @@ class Migration(migrations.Migration):
             'assert Path("/run/photoframe-maintenance").exists(); '
             'assert Path("/opt/photoframe/current").resolve().name == "' + SHA + '"; '
             'assert Path("/var/lib/photoframe/migration-uid").read_text() == str(pwd.getpwnam("photoframe").pw_uid); '
+            'assert Path("/var/lib/photoframe/migration-cwd").read_text() == "/"; '
             'assert Path("/var/lib/photoframe/backups/' + BAD_SHA + '.sqlite3").is_file(); '
             'assert "Intentional deployment migration rejection" in Path("/var/log/photoframe-deployment.log").read_text()'])
         assert result.returncode == 0, result.stderr
