@@ -84,3 +84,5 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Pending: source build integration, full regression/coverage/audits, real Pi build/apply, HTTPS login, repeat apply.
 
 - Source-build implementation committed as `271e620`; 162 tests pass, aggregate coverage 96.34 percent, source helper coverage 98 percent. Build-tool and development lock audits report no known vulnerabilities. Real Pi toolchain installation completed; source compilation and final device validation remain in progress.
+
+- Source installer regression gate after PATH and temporary-directory fixes:165 passed,96.34 percent aggregate coverage; each installation helper98 percent. CFFI and Pillow built on the actual ARMv6 Pi. Cryptography source compilation is in progress. Personal vault inspection succeeds and confirms no production item exists yet.

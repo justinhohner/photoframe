@@ -63,3 +63,5 @@ Source-build installer committed as 271e620. Regression gate: 162 passed, 96.34%
 First source-build apply exposed an Ansible warning for a missing builder remote_tmp directory. Added explicit builder-owned 0700 .ansible and .ansible/tmp directories after a failing regression. Source and artifact checks:17 passed. Build frontend installation is running on the Pi.
 
 CFFI and Pillow compiled successfully on ARMv6. Cryptography metadata preparation failed because no-build-isolation does not prepend the build venv to PATH; its backend invokes maturin by name. Added failing PATH regression then explicit build PATH;19 source/artifact tests pass and actual Pi maturin1.16 runs. Resuming the exact cryptography build task before a full cached installer apply.
+
+Full source-installer regression gate after PATH/tmp fixes:165 passed,96.34% aggregate,98% each installation helper. Personal vault inspection succeeds and confirms photoframe admin remains absent. CFFI/Pillow source builds succeeded; Rust cryptography compilation remains active. Justin confirmed the local-devices SSH key works; current SSH connections already succeed.
