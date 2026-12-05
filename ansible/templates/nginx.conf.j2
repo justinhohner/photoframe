@@ -1,0 +1,31 @@
+# ABOUTME: Provides device HTTPS and proxies requests through the application socket.
+# ABOUTME: Limits access to the detected LAN, loopback, and Tailscale address ranges.
+server {
+    listen 80;
+    server_name {{ photoframe_names | join(' ') }};
+{% for network in photoframe_allowed_networks %}
+    allow {{ network }};
+{% endfor %}
+    deny all;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name {{ photoframe_names | join(' ') }};
+    ssl_certificate /etc/photoframe/tls/device.crt;
+    ssl_certificate_key /etc/photoframe/tls/device.key;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 128k;
+{% for network in photoframe_allowed_networks %}
+    allow {{ network }};
+{% endfor %}
+    deny all;
+
+    location / {
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_pass http://unix:/run/photoframe/gunicorn.sock;
+    }
+}

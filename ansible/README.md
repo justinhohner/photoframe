@@ -1,0 +1,82 @@
+# Photo frame application installer
+
+The installer manages application services on Raspberry Pi OS 13 (Trixie), using Python 3.13, systemd, and Nginx HTTPS. The application runs as `photoframe` behind a Unix socket. The local photo display belongs in a separate playbook.
+
+The configured device is `justin@192.168.1.52`. Hardware and OS detection runs before installation changes. ARMv6, ARMv7, and AArch64 Pi hardware is accepted; Raspberry Pi Zero W ARMv6 is the device validated during development. Unsupported releases stop with clean-image guidance. OS package updates stay within Trixie.
+
+## Controller setup
+
+Use Python 3.12 or later on the Mac, SSH key access to the Pi, and the 1Password CLI connected to the personal account. Keep 1Password unlocked while installing.
+
+```sh
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python --require-hashes -r ansible/requirements.txt
+```
+
+For the full development/test environment, install `requirements-dev.txt` instead. Its controller dependencies require Python 3.12 or later.
+
+Review `inventory.yml` and `vars.yml`. Defaults select personal account `my.1password.com`, vault `Private`, and item title `photoframe admin`. Inventory contains no passwords. SSH host-key verification remains enabled.
+
+## Inspect and install
+
+Run from the repository root:
+
+```sh
+.venv/bin/ansible-playbook -i ansible/inventory.yml ansible/install.yml --check
+.venv/bin/ansible-playbook -i ansible/inventory.yml ansible/install.yml
+```
+
+Add `--ask-become-pass` if sudo requires a password. Check mode performs prerequisite checks only; it does not install packages, configure services, or create vault items. The application must be committed because deployment uses `git archive` of `photoframe_revision`, which defaults to `HEAD`.
+
+Installation:
+
+1. Validates the Pi, system Python, storage, systemd, network, source revision, and personal vault access.
+2. Applies supported OS package updates and installs runtime libraries and reviewed, hash-locked Python wheels. ARMv6 does not need local compilation.
+3. Deploys a root-owned release under `/opt/photoframe/releases/<commit>` and keeps data under `/var/lib/photoframe`.
+4. Creates independent random administrator and Django secrets, or reuses the matching vault item. Duplicate titles, another host's item, and incomplete credentials stop installation.
+5. Runs deployment checks, migrations, static collection, and administrator provisioning. Passwords travel through standard input, never command arguments.
+6. Saves and reads back `photoframe admin` in the personal Private vault before writing runtime configuration and activating services. Secret tasks disable logs and diffs. Vault failures stop activation.
+7. Creates a device certificate, validates Nginx, starts services, and verifies HTTPS with that certificate.
+
+The playbook installs application services only. Google Drive consent is an explicit account authorization step after installation.
+
+## HTTPS and access
+
+Nginx listens on IPv4 ports 80 and 443. HTTPS is allowed from the detected LAN subnet, loopback, and Tailscale's IPv4 address range. The application itself has no TCP listener.
+
+The generated certificate includes the device hostname, `.local` alias, localhost, and detected IPv4 addresses. Add further DNS names to `photoframe_extra_hostnames`. If Tailscale is installed later, rerun the playbook to include its address. Configure its MagicDNS name as an extra hostname when using that name.
+
+The public certificate is fetched to `ansible/certificates/piframe.crt`. Import and trust it on client devices before entering administrator credentials. The private key stays on the Pi. Changes to certificate names or renewal produce a certificate that clients may need to trust again.
+
+Administrator credentials are in the selected personal 1Password item. The Django secret is a separate concealed field. The vault entry is created during installation, after application dependencies and database setup succeed.
+
+## Persistent state and updates
+
+- Application code and its virtual environment: `/opt/photoframe/releases/<commit>`.
+- Active release link: `/opt/photoframe/current`.
+- Database, photos, OAuth credentials, and JSON token: `/var/lib/photoframe` (service-user access only).
+- Runtime environment: `/etc/photoframe/environment` (root-only).
+- Certificate/private key: `/etc/photoframe/tls` (root-only directory).
+- Collected assets: `/var/cache/photoframe/static`.
+
+Repeat installation reuses the administrator password and Django secret. Matching password hashes are preserved. An existing predictable administrator password is replaced using explicit installation provisioning. Existing configuration without the corresponding vault item stops rather than generating replacement secrets.
+
+A consistent SQLite backup is created under `/var/lib/photoframe/backups/<commit>.sqlite3` before migrating to a different release. Photos and OAuth files stay in place. Back up those files separately. Database restoration requires stopping the service and selecting the matching application/schema version; release selection alone is not a database rollback.
+
+OS updates do not automatically reboot the Pi. The final report shows whether the OS requests one. `photoframe_update_os: false` skips the general OS upgrade; required application packages are still managed.
+
+## Dependencies and verification
+
+The runtime lock is `requirements.txt`. `files/pi-wheels.json` records verified Pi wheel filenames, SHA-256 values, and native library dependencies. When regenerating runtime requirements, review the corresponding CPython 3.13 Pi wheels, verify their downloaded hashes, update the manifest, and retain those hashes in the runtime lock. The artifact test rejects missing hashes or version mismatches. Never disable hash checks to make installation pass.
+
+Controller and virtual-environment installer tooling have separate locks: `ansible/requirements.txt` and `ansible/files/pip.txt`. Refresh their input files using `uv pip compile --generate-hashes`, with Python 3.12 for the controller and Python 3.13 for Pi tooling.
+
+```sh
+.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest tests/test_container.py tests/test_installer_proxy.py -m container --no-cov -q
+.venv/bin/pip-audit -r requirements-dev.txt --require-hashes --disable-pip
+```
+
+Unit tests isolate external API boundaries. The proxy integration test uses actual Nginx, Gunicorn, TLS, and SQLite; the browser test uses the actual application. Full device installation and real vault creation are validated when the playbook is applied to the Pi.
+
+The locked Ansible controller currently emits an upstream DSA import deprecation warning with cryptography 51. The syntax/task tests capture and validate this specific warning; other output is not suppressed. SSH uses the configured keys and retains host-key verification.

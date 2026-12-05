@@ -1,0 +1,8 @@
+# ABOUTME: Defines application installation policy and personal vault selection.
+# ABOUTME: Keeps device aliases configurable without storing credentials in the repository.
+photoframe_account: my.1password.com
+photoframe_vault: Private
+photoframe_item_title: photoframe admin
+photoframe_revision: HEAD
+photoframe_update_os: true
+photoframe_extra_hostnames: []

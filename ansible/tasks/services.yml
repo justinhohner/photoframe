@@ -1,0 +1,115 @@
+# ABOUTME: Creates device HTTPS and activates the protected application services.
+# ABOUTME: Validates configuration and exports only the public device certificate.
+- name: Install the application service unit
+  ansible.builtin.template:
+    src: photoframe.service.j2
+    dest: /etc/systemd/system/photoframe.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart photoframe
+
+- name: Write certificate identity configuration
+  ansible.builtin.template:
+    src: openssl.cnf.j2
+    dest: /etc/photoframe/tls/openssl.cnf
+    owner: root
+    group: root
+    mode: '0644'
+  register: photoframe_certificate_identity
+
+- name: Create the device private key
+  ansible.builtin.command:
+    argv: [openssl, genpkey, -algorithm, RSA, -pkeyopt, 'rsa_keygen_bits:3072', -out, /etc/photoframe/tls/device.key]
+    creates: /etc/photoframe/tls/device.key
+
+- name: Protect the device private key
+  ansible.builtin.file:
+    path: /etc/photoframe/tls/device.key
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: Inspect the device certificate
+  ansible.builtin.stat:
+    path: /etc/photoframe/tls/device.crt
+  register: photoframe_certificate
+
+- name: Check certificate renewal window
+  ansible.builtin.command:
+    argv: [openssl, x509, -checkend, '2592000', -noout, -in, /etc/photoframe/tls/device.crt]
+  register: photoframe_certificate_lifetime
+  changed_when: false
+  failed_when: photoframe_certificate_lifetime.rc not in [0, 1]
+  when: photoframe_certificate.stat.exists
+
+- name: Issue the device HTTPS certificate
+  ansible.builtin.command:
+    argv: [openssl, req, -new, -x509, -sha256, -days, '825', -key, /etc/photoframe/tls/device.key, -out, /etc/photoframe/tls/device.crt, -config, /etc/photoframe/tls/openssl.cnf]
+  when: not photoframe_certificate.stat.exists or photoframe_certificate_identity.changed or photoframe_certificate_lifetime.rc == 1
+  changed_when: true
+  notify: Reload nginx
+
+- name: Install the device HTTPS proxy configuration
+  ansible.builtin.template:
+    src: nginx.conf.j2
+    dest: /etc/nginx/sites-available/photoframe
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Reload nginx
+
+- name: Enable the device HTTPS proxy
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/photoframe
+    path: /etc/nginx/sites-enabled/photoframe
+    state: link
+    owner: root
+    group: root
+  notify: Reload nginx
+
+- name: Validate nginx configuration
+  ansible.builtin.command:
+    argv: [nginx, -t]
+  changed_when: false
+
+- name: Enable application and HTTPS services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  loop: [photoframe, nginx]
+
+- name: Apply service configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Verify HTTPS through the application socket
+  ansible.builtin.uri:
+    url: https://127.0.0.1/
+    ca_path: /etc/photoframe/tls/device.crt
+    validate_certs: true
+    status_code: 200
+  register: photoframe_health
+  until: photoframe_health.status | default(0) == 200
+  retries: 15
+  delay: 2
+
+- name: Fetch the public device certificate
+  ansible.builtin.fetch:
+    src: /etc/photoframe/tls/device.crt
+    dest: "{{ playbook_dir }}/certificates/{{ inventory_hostname }}.crt"
+    flat: true
+
+- name: Check whether the OS requests a reboot
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: photoframe_reboot
+
+- name: Report installation result without credentials
+  ansible.builtin.debug:
+    msg:
+      - "Application: {{ photoframe_url }}"
+      - "Credentials: {{ photoframe_account }} / {{ photoframe_vault }} / {{ photoframe_item_title }}"
+      - "Trust certificate: {{ playbook_dir }}/certificates/{{ inventory_hostname }}.crt"
+      - "OS reboot requested: {{ photoframe_reboot.stat.exists }}"

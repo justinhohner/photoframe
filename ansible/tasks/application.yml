@@ -1,0 +1,291 @@
+# ABOUTME: Installs reviewed dependencies and deploys committed application releases.
+# ABOUTME: Preserves persistent state and saves installation secrets before service activation.
+- name: Update packages within the supported OS release
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: safe
+    lock_timeout: 300
+  when: photoframe_update_os | bool
+
+- name: Read ARMv6 runtime library requirements
+  ansible.builtin.set_fact:
+    photoframe_native_packages: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/files/pi-wheels.json') | from_json | map(attribute='apt_dependencies') | flatten | unique | list }}"
+
+- name: Install Python, HTTPS, and native runtime dependencies
+  ansible.builtin.apt:
+    name: "{{ ['python3-venv', 'python3-pip', 'nginx', 'openssl', 'ca-certificates', 'acl'] + photoframe_native_packages }}"
+    state: latest
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 300
+
+- name: Create application group
+  ansible.builtin.group:
+    name: photoframe
+    system: true
+
+- name: Create application service identity
+  ansible.builtin.user:
+    name: photoframe
+    group: photoframe
+    system: true
+    create_home: false
+    home: /var/lib/photoframe
+    shell: /usr/sbin/nologin
+
+- name: Create application directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: "{{ item.owner | default('root') }}"
+    group: "{{ item.owner | default('root') }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - {path: /opt/photoframe, mode: '0755'}
+    - {path: /opt/photoframe/releases, mode: '0755'}
+    - {path: "{{ photoframe_release }}", mode: '0755'}
+    - {path: /etc/photoframe, mode: '0700'}
+    - {path: /etc/photoframe/tls, mode: '0700'}
+    - {path: /var/lib/photoframe, owner: photoframe, mode: '0700'}
+    - {path: /var/lib/photoframe/images, owner: photoframe, mode: '0700'}
+    - {path: /var/lib/photoframe/backups, owner: photoframe, mode: '0700'}
+    - {path: /var/cache/photoframe, owner: photoframe, mode: '0700'}
+    - {path: /var/cache/photoframe/static, owner: photoframe, mode: '0700'}
+
+- name: Create controller staging directory
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: -photoframe
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  register: photoframe_staging
+
+- name: Transfer committed application source
+  block:
+    - name: Archive the application revision
+      ansible.builtin.command:
+        argv:
+          - git
+          - -C
+          - "{{ playbook_dir }}/.."
+          - archive
+          - --format=tar
+          - "--output={{ photoframe_staging.path }}/application.tar"
+          - "{{ photoframe_commit.stdout | trim }}"
+          - --
+          - manage.py
+          - authenticate.py
+          - requirements.txt
+          - photoframe
+          - sites
+          - display
+      delegate_to: localhost
+      become: false
+      changed_when: false
+
+    - name: Extract immutable application release
+      ansible.builtin.unarchive:
+        src: "{{ photoframe_staging.path }}/application.tar"
+        dest: "{{ photoframe_release }}"
+        owner: root
+        group: root
+  always:
+    - name: Remove controller staging directory
+      ansible.builtin.file:
+        path: "{{ photoframe_staging.path }}"
+        state: absent
+      delegate_to: localhost
+      become: false
+      changed_when: false
+
+- name: Copy package installer lock
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/files/pip.txt"
+    dest: "{{ photoframe_release }}/pip.txt"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Create application Python environment
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -m
+      - venv
+      - "{{ photoframe_release }}/venv"
+    creates: "{{ photoframe_release }}/venv/bin/python"
+
+- name: Install reviewed package installation tooling
+  ansible.builtin.pip:
+    executable: "{{ photoframe_release }}/venv/bin/pip"
+    requirements: "{{ photoframe_release }}/pip.txt"
+    extra_args: "--require-hashes --only-binary=:all: --index-url https://pypi.org/simple"
+  environment:
+    PIP_CONFIG_FILE: /dev/null
+
+- name: Install hash-locked application dependencies
+  ansible.builtin.pip:
+    executable: "{{ photoframe_release }}/venv/bin/pip"
+    requirements: "{{ photoframe_release }}/requirements.txt"
+    extra_args: "--require-hashes --only-binary=:all: --index-url https://pypi.org/simple --extra-index-url https://www.piwheels.org/simple"
+  environment:
+    PIP_CONFIG_FILE: /dev/null
+
+- name: Verify installed Python dependencies
+  ansible.builtin.command:
+    argv:
+      - "{{ photoframe_release }}/venv/bin/python"
+      - -c
+      - "import django, cryptography, _cffi_backend; from PIL import Image; from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey; Ed25519PrivateKey.generate(); Image.new('RGB', (1, 1)); print(django.get_version(), cryptography.__version__, Image.__version__)"
+  changed_when: false
+
+- name: Check installed dependency consistency
+  ansible.builtin.command:
+    argv:
+      - "{{ photoframe_release }}/venv/bin/python"
+      - -m
+      - pip
+      - check
+  changed_when: false
+
+- name: Prepare installation credentials on the controller
+  ansible.builtin.command:
+    argv: "{{ photoframe_vault_command + ['prepare'] + photoframe_vault_options }}"
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  no_log: true
+  register: photoframe_prepared_credentials
+
+- name: Hold credentials only in installer memory
+  ansible.builtin.set_fact:
+    photoframe_credentials: "{{ photoframe_prepared_credentials.stdout | from_json }}"
+  no_log: true
+
+- name: Define installation command environment
+  ansible.builtin.set_fact:
+    photoframe_environment:
+      SECRET_KEY: "{{ photoframe_credentials.secret_key }}"
+      ALLOWED_HOSTS: "{{ photoframe_names | join(',') }}"
+      PHOTOFRAME_DATA_DIR: /var/lib/photoframe
+      PHOTOFRAME_STATIC_ROOT: /var/cache/photoframe/static
+      PHOTOFRAME_HTTPS: '1'
+      DEBUG: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+  no_log: true
+
+- name: Inspect the persistent database
+  ansible.builtin.stat:
+    path: /var/lib/photoframe/db.sqlite3
+  register: photoframe_database
+
+- name: Inspect the active application release
+  ansible.builtin.stat:
+    path: /opt/photoframe/current
+    follow: false
+  register: photoframe_active_release
+
+- name: Back up the database before release migrations
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - "import os, sqlite3, sys; os.umask(0o077); source = sqlite3.connect(sys.argv[1]); destination = sqlite3.connect(sys.argv[2]); source.backup(destination); destination.close(); source.close()"
+      - /var/lib/photoframe/db.sqlite3
+      - "/var/lib/photoframe/backups/{{ photoframe_commit.stdout | trim }}.sqlite3"
+    creates: "/var/lib/photoframe/backups/{{ photoframe_commit.stdout | trim }}.sqlite3"
+  become_user: photoframe
+  when:
+    - photoframe_database.stat.exists
+    - photoframe_active_release.stat.lnk_source | default('') != photoframe_release
+
+- name: Validate production configuration
+  ansible.builtin.command:
+    argv: ["{{ photoframe_release }}/venv/bin/python", manage.py, check, --deploy, --fail-level, WARNING]
+    chdir: "{{ photoframe_release }}"
+  environment: "{{ photoframe_environment }}"
+  become_user: photoframe
+  changed_when: false
+  no_log: true
+
+- name: Apply database migrations
+  ansible.builtin.command:
+    argv: ["{{ photoframe_release }}/venv/bin/python", manage.py, migrate, --noinput]
+    chdir: "{{ photoframe_release }}"
+  environment: "{{ photoframe_environment }}"
+  become_user: photoframe
+  register: photoframe_migrations
+  changed_when: "'Applying ' in photoframe_migrations.stdout"
+  no_log: true
+
+- name: Protect the application database
+  ansible.builtin.file:
+    path: /var/lib/photoframe/db.sqlite3
+    owner: photoframe
+    group: photoframe
+    mode: '0600'
+
+- name: Collect application static assets
+  ansible.builtin.command:
+    argv: ["{{ photoframe_release }}/venv/bin/python", manage.py, collectstatic, --noinput]
+    chdir: "{{ photoframe_release }}"
+  environment: "{{ photoframe_environment }}"
+  become_user: photoframe
+  register: photoframe_static
+  changed_when: "'0 static files copied' not in photoframe_static.stdout"
+  no_log: true
+
+- name: Provision administrator using secret standard input
+  ansible.builtin.command:
+    argv: ["{{ photoframe_release }}/venv/bin/python", manage.py, provision_admin, --reset-password]
+    chdir: "{{ photoframe_release }}"
+    stdin: "{{ photoframe_credentials.password }}"
+    stdin_add_newline: false
+  environment: "{{ photoframe_environment }}"
+  become_user: photoframe
+  register: photoframe_admin
+  changed_when: "'Administrator provisioned' in photoframe_admin.stdout"
+  no_log: true
+
+- name: Persist and verify administrator credentials in the personal vault
+  block:
+    - name: Save installation credentials through 1Password
+      ansible.builtin.command:
+        argv: "{{ photoframe_vault_command + ['save'] + photoframe_vault_options }}"
+        stdin: "{{ photoframe_credentials | to_json }}"
+        stdin_add_newline: false
+      vars:
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+      delegate_to: localhost
+      become: false
+      no_log: true
+      register: photoframe_saved_credentials
+      changed_when: (photoframe_saved_credentials.stdout | from_json).changed
+  rescue:
+    - name: Stop before application activation when vault persistence fails
+      ansible.builtin.fail:
+        msg: Installation stopped before activation because personal vault persistence could not be verified; unlock 1Password and rerun
+
+- name: Write protected application configuration
+  ansible.builtin.template:
+    src: environment.j2
+    dest: /etc/photoframe/environment
+    owner: root
+    group: root
+    mode: '0600'
+  no_log: true
+  diff: false
+  notify: Restart photoframe
+
+- name: Activate the committed release
+  ansible.builtin.file:
+    path: /opt/photoframe/current
+    src: "{{ photoframe_release }}"
+    state: link
+    owner: root
+    group: root
+  notify: Restart photoframe

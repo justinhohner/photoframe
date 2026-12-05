@@ -54,3 +54,24 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Runtime and development lockfile audits report no known vulnerabilities; installed dependencies are consistent.
 - Django deployment checks report zero issues and zero silenced checks; shell syntax and Git diff checks pass.
 - Security changes are committed on `codex/security-hardening`; no application deployment or production vault password creation has occurred.
+
+## Ansible installer — issue #9
+
+- [x] Confirm hardware from Justin: Raspberry Pi Zero W Rev 1.1, revision 9000c1, ARMv6.
+- [x] Confirm deployment architecture, SSH target, kiosk scope, and LAN certificate configuration.
+- [x] Write and run failing tests for hardware/OS detection and compatibility decisions.
+- [x] Implement supported-platform detection and dependency installation with reviewed lockfiles.
+- [x] Write and run failing tests for installation-time password generation, vault persistence, and repeat installation.
+- [x] Implement application service, protected configuration, HTTPS, migrations, and administrator provisioning.
+- [ ] Test Ansible syntax, actual installation behavior, repeat installation, and secret handling. Local syntax, native HTTPS integration, backup policy, credential reuse, and secret handling pass; full device apply and repeat apply await deployment.
+- [x] Document usage and verification, then review and commit scoped changes.
+- Architecture approved by Justin: native virtualenv/systemd plus Nginx HTTPS; generated device certificate; controller-side 1Password; display setup deferred to a separate playbook. Target justin@192.168.1.52 runs Raspbian 13 Trixie and Python 3.13.5.
+
+### Installer validation
+
+- Actual Pi preflight: Raspberry Pi Zero W Rev 1.1, ARMv6, Raspbian 13 Trixie, Python 3.13.5; changed=0 and failed=0.
+- All 31 locked ARMv6/Python 3.13 runtime wheels resolve with hash verification and without compilation.
+- Native HTTPS integration uses real Nginx, Gunicorn, TLS, SQLite, Unix permissions, and systemd unit validation. Browser integration uses the actual app and database. Both pass.
+- Python regression coverage includes installation helpers. Controller/runtime/installer dependency audits report no known vulnerabilities.
+- 1Password payload uses official built-in field purposes and human-readable custom labels; server-assigned field IDs are supported by the current protocol. No production vault item has been created.
+- Reviewable entry points: `ansible/install.yml`, `ansible/README.md`, and `installation/vault.py`. Applying the playbook updates supported OS packages, installs services, creates credentials, and publishes LAN HTTPS.

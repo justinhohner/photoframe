@@ -41,3 +41,14 @@
 - Verified actual downloaded ARMv6 wheels against piwheels SHA-256 metadata; runtime lock includes those reviewed hashes. Native dependencies come from the signed Trixie package repositories.
 - Persistent data and static directories are configurable independently of root-owned release code. Tests reproduced missing-path behavior before implementation. Repeated password reset with the same input preserves the existing password hash.
 - Installer commit messages approved by Justin.
+
+- Actual Ansible check mode passes on the Pi: ok=15, changed=0, failed=0. Platform detector file was renamed to device.py after the script run exposed standard-library shadowing by platform.py.
+- 1Password item lookup must precede whoami so normal account authorization can be triggered; this was reproduced with the real CLI and corrected. No vault item has been created.
+- All 31 locked runtime packages resolve to verified ARMv6/Python 3.13 wheels without source compilation. ARMv7 wheel hashes are also reviewed for architectures accepted by the platform gate.
+- Real Nginx/Gunicorn integration passes certificate verification, secure login cookies, network access restrictions, Unix-socket ownership/mode, and systemd unit validation. The HTTP error response is closed explicitly to keep warning-as-error tests pristine.
+- Ansible controller 2.20.12 is hash-locked and audits clean. Its cryptography 51 DSA import warning is upstream, captured and validated in tests without suppression or package downgrades.
+- Database backup policy is tested by executing the actual task against SQLite files: unchanged releases do not create backups; release changes produce a consistent copy.
+
+- Readiness now exercises native cryptography, CFFI, and Pillow extensions before creating installation credentials; a version-only check was shown insufficient by a failing regression test.
+- Compared payload with the real 1Password Login template. Built-in fields are read by purpose, custom fields by unique labels, and custom IDs are assigned by 1Password. Tests cover field-ID normalization and readable labels.
+- Actual app/browser and native HTTPS integration suites pass. Full installation is prepared but has not been applied to the Pi; the remaining step updates packages, activates services, and creates the personal vault item.

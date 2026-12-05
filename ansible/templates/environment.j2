@@ -1,0 +1,9 @@
+# ABOUTME: Provides protected runtime configuration to application services.
+# ABOUTME: Separates persistent data and collected assets from immutable releases.
+SECRET_KEY="{{ photoframe_credentials.secret_key }}"
+ALLOWED_HOSTS="{{ photoframe_names | join(',') }}"
+PHOTOFRAME_DATA_DIR="/var/lib/photoframe"
+PHOTOFRAME_STATIC_ROOT="/var/cache/photoframe/static"
+PHOTOFRAME_HTTPS="1"
+DEBUG="0"
+PYTHONDONTWRITEBYTECODE="1"

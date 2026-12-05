@@ -64,3 +64,5 @@ data/token.json
 .coverage
 htmlcov/
 .pytest_cache/
+
+ansible/certificates/
