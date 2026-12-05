@@ -16,6 +16,16 @@ This Python Django 5.2 project to display and manage access to images. Access to
 
 ## Agent Scratch Space
 
+### Drive cache and independent playback design — issue #10
+
+- [x] Capture the agreed architecture and task order in https://github.com/justinhohner/photoframe/issues/10.
+- [x] Create tests-first tasks: #11 metadata catalogue, #12 incremental Drive sync, #13 bounded cache/admission, #14 display-sized image preparation, #15 selection policies, #16 admin configuration/estimates, #17 immediate bounded playback, #18 independent native services, #19 Pi baseline/final validation.
+- [x] Cross-link existing correctness/authentication/slideshow/installer work in #6, #7, #8 and #9 without discarding their requirements.
+- Agreed: persistent local ready-image cache, separate discovery/preparation/display, first-ready playback, sequential preparation, configurable storage/download/rotation limits, stable favourites/gradual/full-library policies, honest actual/estimated admin storage reporting, current/next protection, offline playback and separate display playbook.
+- Open before affected implementation: display resolution/orientation and fit/crop/output defaults; favourites admission semantics; policy/polling/rotation/bandwidth defaults; daily-budget reset semantics; measurable Pi acceptance limits. No Rust rewrite, hosted webhook receiver or native-viewer selection is authorized.
+- Every implementation change requires a failing test run before the minimum implementation, then green regression/coverage checks. Real browser/service/device scenarios remain required where specified in each issue.
+- Issue planning only; no pipeline application code changed. Branch: `codex/issue-10-cache-design`.
+
 - Security work: branch `codex/security-hardening`, issues #1–#4 first.
 - [x] Review repository and create issues #1–#10.
 - [x] #1 Write failing access-control/CSRF tests, restrict management endpoints, verify.
