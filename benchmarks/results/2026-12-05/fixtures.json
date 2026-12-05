@@ -1,0 +1,88 @@
+{
+  "source": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/3/3f/Fronalpstock_big.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Fronalpstock_big.jpg",
+    "author": "Hannes R\u00f6st",
+    "license": "https://creativecommons.org/licenses/by-sa/3.0/",
+    "sha256": "24eb29eccdf0af691b406d1a3d22c0ef5d761cc454d8a917848c33958f6fc857",
+    "bytes": 14679474
+  },
+  "derivation": "Center-cropped/resized to4000x3000 and1024x768; encoded JPEG90/subsampling0, PNG6, WebP90; orientation variant adds EXIF6. No production defaults selected.",
+  "pillow": "13.0.0",
+  "target": [
+    1024,
+    768
+  ],
+  "fixtures": [
+    {
+      "name": "display.jpg",
+      "bytes": 297041,
+      "sha256": "d4f97066df9951d7b9dd6d6cc9ce7a00fbb43f94bfe55a40492c1bf191ea6619",
+      "stored_dimensions": [
+        1024,
+        768
+      ],
+      "display_dimensions": [
+        1024,
+        768
+      ],
+      "format": "JPEG"
+    },
+    {
+      "name": "landscape.jpg",
+      "bytes": 3203785,
+      "sha256": "9d7f4d32efa4306a2010574890d5d08afa54b768d8dd16aef4564d3d2c1914e2",
+      "stored_dimensions": [
+        4000,
+        3000
+      ],
+      "display_dimensions": [
+        4000,
+        3000
+      ],
+      "format": "JPEG"
+    },
+    {
+      "name": "landscape.png",
+      "bytes": 17329724,
+      "sha256": "dfafdb41b19512df19544346ed1014d9816830e03d8338cdbe2591c6d0fc2b48",
+      "stored_dimensions": [
+        4000,
+        3000
+      ],
+      "display_dimensions": [
+        4000,
+        3000
+      ],
+      "format": "PNG"
+    },
+    {
+      "name": "landscape.webp",
+      "bytes": 1875084,
+      "sha256": "51eba45e2969c79eaa1b3400cb28105cc8dd955e757dd995ba947a66147c5ca2",
+      "stored_dimensions": [
+        4000,
+        3000
+      ],
+      "display_dimensions": [
+        4000,
+        3000
+      ],
+      "format": "WEBP"
+    },
+    {
+      "name": "orientation-6.jpg",
+      "bytes": 3203821,
+      "sha256": "f4db5a5cc474cb222052ede6bf6ca70dec9810be7b0dfcf2ac702240e25a3f51",
+      "stored_dimensions": [
+        4000,
+        3000
+      ],
+      "display_dimensions": [
+        3000,
+        4000
+      ],
+      "format": "JPEG"
+    }
+  ]
+}

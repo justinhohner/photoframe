@@ -141,3 +141,13 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - [x] Verify exact sudoers policy with real sudo, server2 repeat apply changed0, dependency audits, and workflow lint.
 - [x] Protect main with the two verified GitHub Actions checks, PR requirement and force-push/deletion protection.
 - [x] Push bounded deployment implementation6db6ba1 and verify hosted CI47557582477 and isolated Build47557578608. Keep the PR draft and polling disabled pending actual device checks after the installer session finishes.
+
+### Pi resource baseline — Agent Scratch Space (#19)
+
+- [x] Start from clean worktree on codex/issue-19-baseline; review #10/#19 and current playback/download paths.
+- [x] Read-only Pi inventory: ARMv6/Raspbian13.6, active application revision4aa1e41; no Chromium/Firefox executable found.
+- [x] Write failing real-process resource tests and implement bounded command measurement.
+- [ ] Confirm installer session has released the Pi and select display comparison workload.
+- [ ] Capture reproducible fixture manifest, idle/server/decoding measurements, cold/warm distributions and limitations.
+- [ ] Publish baseline in #19/#10; agree resource targets before affected optimization.
+- [ ] Implement #11–#18 in documented dependency order, tests red before each change; preserve unfinished #20 deployment work.
