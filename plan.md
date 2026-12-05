@@ -16,6 +16,16 @@ This Python Django 5.2 project to display and manage access to images. Access to
 
 ## Agent Scratch Space
 
+### Server2 runner and CI/CD — issue #20
+
+- [x] Track prerequisite work in https://github.com/justinhohner/photoframe/issues/20 before implementing cache/display features.
+- [x] Inspect repository: public, Actions enabled, no registered runners/environments/workflows, main unprotected.
+- [ ] Confirm server2 SSH address/admin identity and trusted host fingerprint; attempted connection stopped at host-key verification.
+- [x] Justin approved disposable VM isolation on server2 with a dedicated non-root build account and GitHub-hosted public-PR checks.
+- [x] Justin selected automatic Pi deployment after main passes CI.
+- [ ] Add failing tests, implement provisioning/workflows minimally, verify real jobs/integration and repeatability, then enable the approved deployment path.
+- Keep personal vault access out of ordinary builds. Existing coverage, security audits, native Ansible and real browser/container integration must be CI gates. Server2 OS/architecture/runtime remain unknown; do not bypass SSH host verification.
+
 ### Drive cache and independent playback design — issue #10
 
 - [x] Capture the agreed architecture and task order in https://github.com/justinhohner/photoframe/issues/10.
@@ -94,3 +104,5 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Pending: source build integration, full regression/coverage/audits, real Pi build/apply, HTTPS login, repeat apply.
 
 - Source-build implementation committed as `271e620`; 162 tests pass, aggregate coverage 96.34 percent, source helper coverage 98 percent. Build-tool and development lock audits report no known vulnerabilities. Real Pi toolchain installation completed; source compilation and final device validation remain in progress.
+
+- CI workflow/tests prepared: immutable official Actions, read-only hosted PR jobs, regression/90% coverage gate, all four dependency-lock audits, real Docker/Chrome/HTTPS integration and aggregate required gate. Red/green tests confirmed; full suite165 passed at96.34%; official checksum-verified actionlint1.7.12 passes. Real GitHub runs, runner provisioning and automatic deployment remain pending. Scoped CI/runner/deployment commit messages approved.
