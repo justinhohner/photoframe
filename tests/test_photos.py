@@ -38,3 +38,26 @@ def test_kiosk_uses_photo_endpoint(client, tmp_path, settings):
     response = client.get('/kiosk/')
     assert response.status_code == 200
     assert '/photos/photo.jpg/' in response.content.decode()
+
+
+def test_kiosk_requests_only_the_first_photo_on_page_load(client, settings):
+    from html.parser import HTMLParser
+
+    class FrameImages(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.images = []
+
+        def handle_starttag(self, tag, attrs):
+            attributes = dict(attrs)
+            if tag == 'img' and 'photo-frame' in attributes.get('class', '').split():
+                self.images.append(attributes)
+
+    images = settings.DATA_DIR / 'images'
+    images.mkdir(parents=True)
+    for name in ['first.jpg', 'second.jpg', 'third.jpg']:
+        (images / name).write_bytes(b'photo')
+    parser = FrameImages()
+    parser.feed(client.get('/kiosk/').content.decode())
+    assert len(parser.images) == 3
+    assert [image.get('src') for image in parser.images] == [parser.images[0]['data-src'], None, None]

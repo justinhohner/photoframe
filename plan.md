@@ -180,3 +180,11 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - [ ] Repeat the #19 baseline in a controlled window, publish results and agree acceptance budgets.
 - [ ] Resume #11–#18 in dependency order, each change tests-first.
 - Timing cohort during active apt-get is diagnostic only. #20 automatic deployment remains unfinished and must not be silently dropped.
+### HDMI kiosk — Agent Scratch Space
+
+- Issue #24 tracks the separate kiosk playbook. Justin approved fullscreen Cog in the existing labwc session and asked to leave the local OAuth client file untouched and untracked.
+- The Pi has HDMI connected, an active Wayland session, and desktop auto-login. Kiosk contract tests failed before implementation and pass with the separate playbook.
+- Verify Cog starts and presents the slideshow on HDMI. Verify downloaded photos against Drive file sizes.
+- The photo sync verified all 163 Drive entries against their MD5 checksums. Five same-name pairs are identical, leaving 158 files on disk.
+- The kiosk playbook applied successfully. Cog's GPU path crashed at EGL export, so the service uses software rendering. The eager-loading slideshow still saturated the Pi, so the tested on-demand loading fix is committed at 8aa8e9c.
+- SSH recovered briefly and the kiosk was masked at runtime. Application deployment started, then the Pi stopped answering SSH again. Confirm deployment status and restore kiosk only after the fixed application serves HTTPS.

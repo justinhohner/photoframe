@@ -131,3 +131,14 @@ After reviewing `build.log` and testing staged libraries on the actual device, u
 The application installer probes actual WebP decoding before creating credentials. Only SIGILL on the reviewed ARMv6/package combination triggers this rebuild. It then verifies real JPEG, PNG, lossy WebP and lossless WebP decoding before provisioning. Application-only CD performs the format checks but has no permission to rebuild/install system libraries; an incompatible runtime fails before activation. The rest of the Python dependencies continue to use verified Piwheels.
 
 Build logs and packages remain under `/var/cache/photoframe-build/webp-<package-version>-<input-hash>`; protected installation copies go to `/var/cache/photoframe-native`. The script refuses root execution and uses the standard Debian binary build, including its normal check phase. Actual image decoding remains the required hardware acceptance test even if upstream's build has no registered tests.
+## Local HDMI kiosk
+
+With the application installed and the Pi logged into its labwc desktop, run:
+
+```sh
+.venv/bin/ansible-playbook -i ansible/inventory.yml ansible/kiosk.yml
+```
+
+The playbook installs Cog, adds the device's public certificate to the Pi's trust store, and starts the fullscreen slideshow in the inventory user's Wayland session. Cog uses software rendering to support the Pi Zero W graphics stack. Labwc starts the user service on subsequent desktop logins. On a Pi configured for desktop auto-login, this happens at boot. Rerun the kiosk playbook after the application installer renews the device certificate.
+
+To exit the current kiosk session from SSH, run `systemctl --user stop photoframe-kiosk.service` as the desktop user. To disable startup, also remove the marked Photo Frame block in `~/.config/labwc/autostart`.

@@ -140,7 +140,8 @@
         {% if images %}
             <div class="image-container">
                 {% for image in images %}
-                    <img src="{% url 'photo' image %}"
+                    <img data-src="{% url 'photo' image %}"
+                         {% if forloop.first %}src="{% url 'photo' image %}"{% endif %}
                          alt="Photo" 
                          class="photo-frame {% if forloop.first %}visible{% else %}hidden{% endif %}"
                          data-image-index="{{ forloop.counter0 }}"
@@ -266,8 +267,9 @@
             
             nextImage() {
                 // Hide current image
-                this.images[this.currentIndex].classList.remove('visible');
-                this.images[this.currentIndex].classList.add('hidden');
+                const previous = this.images[this.currentIndex];
+                previous.classList.remove('visible');
+                previous.classList.add('hidden');
                 
                 // Find next available image
                 let attempts = 0;
@@ -277,10 +279,21 @@
                 } while (this.hiddenImages.has(this.images[this.currentIndex].dataset.imageName) && attempts < this.totalImages);
                 
                 // Show next image
+                const next = this.images[this.currentIndex];
+                if (!next.hasAttribute('src')) {
+                    next.src = next.dataset.src;
+                }
                 setTimeout(() => {
-                    this.images[this.currentIndex].classList.remove('hidden');
-                    this.images[this.currentIndex].classList.add('visible');
+                    if (next === this.images[this.currentIndex]) {
+                        next.classList.remove('hidden');
+                        next.classList.add('visible');
+                    }
                 }, 100); // Small delay for smooth transition
+                setTimeout(() => {
+                    if (previous !== this.images[this.currentIndex]) {
+                        previous.removeAttribute('src');
+                    }
+                }, 1100);
             }
             
             hideCurrentImage() {
