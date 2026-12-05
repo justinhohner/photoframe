@@ -189,3 +189,9 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - The photo sync verified all 163 Drive entries against their MD5 checksums. Five same-name pairs are identical, leaving 158 files on disk.
 - The kiosk playbook applied successfully. Cog's GPU path crashed at EGL export, so the service uses software rendering. The eager-loading slideshow still saturated the Pi, so the tested on-demand loading fix is committed at 8aa8e9c.
 - SSH recovered briefly and the kiosk was masked at runtime. Application deployment started, then the Pi stopped answering SSH again. Confirm deployment status and restore kiosk only after the fixed application serves HTTPS.
+
+### Desktop background activity — Agent Scratch Space (#28)
+
+- [x] Identify duplicate desktop supervisors and record issue28.
+- [x] Obtain Justin’s approval and temporarily stop only the redundant supervisors for the rebuild/baseline; preserve stable desktop and GTK slideshow.
+- [ ] Trace the duplicate startup origin and fix in a separate tests-first display task; no startup files changed during this measurement.
