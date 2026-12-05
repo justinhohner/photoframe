@@ -1,0 +1,100 @@
+# ABOUTME: Installs the trusted controller for disposable single-job build guests.
+# ABOUTME: Reads an existing root-only App key without transferring it to guest images.
+- import_playbook: runner-base.yml
+
+- name: Install the isolated runner lifecycle controller
+  hosts: server2
+  become: true
+  gather_facts: false
+  vars_files: [runner-vars.yml]
+  tasks:
+    - name: Require the protected runner App key
+      ansible.builtin.stat:
+        path: /etc/photoframe-runner/app.pem
+      register: runner_key
+      no_log: true
+
+    - name: Validate controller credential ownership
+      ansible.builtin.assert:
+        that:
+          - runner_key.stat.exists
+          - runner_key.stat.uid == 0
+          - runner_key.stat.mode == '0600'
+      no_log: true
+
+    - name: Create root-owned controller program directory
+      ansible.builtin.file:
+        path: /usr/local/lib/photoframe-runner
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install reviewed controller programs
+      ansible.builtin.copy:
+        src: '{{ item.src }}'
+        dest: '/usr/local/lib/photoframe-runner/{{ item.name }}'
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - {src: '{{ playbook_dir }}/../installation/github.py', name: github.py}
+        - {src: '{{ playbook_dir }}/files/runner-cycle.sh', name: runner-cycle.sh}
+        - {src: '{{ playbook_dir }}/files/runner-guest.jq', name: runner-guest.jq}
+      notify: Restart runner controller
+
+    - name: Write repository-scoped App configuration
+      ansible.builtin.copy:
+        content: "{{ {'app_id': runner_app_id, 'installation_id': runner_installation_id, 'repository': runner_repository, 'private_key': '/etc/photoframe-runner/app.pem'} | to_json }}\n"
+        dest: /etc/photoframe-runner/app.json
+        owner: root
+        group: root
+        mode: '0600'
+      notify: Restart runner controller
+
+    - name: Configure disposable guest storage
+      ansible.builtin.copy:
+        content: |
+          BASE_IMAGE='{{ runner_base_path }}'
+          JOBS_DIRECTORY='/var/lib/photoframe-runner/jobs'
+          GUEST_MAC='{{ runner_mac }}'
+        dest: /etc/photoframe-runner/runner.env
+        owner: root
+        group: root
+        mode: '0600'
+      notify: Restart runner controller
+
+    - name: Install single-job guest service definition
+      ansible.builtin.template:
+        src: runner-guest.service.j2
+        dest: /etc/photoframe-runner/guest.service
+        owner: root
+        group: root
+        mode: '0600'
+      notify: Restart runner controller
+
+    - name: Install trusted runner lifecycle service
+      ansible.builtin.template:
+        src: runner-controller.service.j2
+        dest: /etc/systemd/system/photoframe-runner.service
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart runner controller
+
+    - name: Apply controller changes before enabling the service
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable the disposable build runner
+      ansible.builtin.systemd_service:
+        name: photoframe-runner
+        daemon_reload: true
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart runner controller
+      ansible.builtin.systemd_service:
+        name: photoframe-runner
+        daemon_reload: true
+        state: restarted

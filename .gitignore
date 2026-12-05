@@ -62,6 +62,7 @@ staticfiles/
 *.temp
 data/token.json
 .coverage
+.coverage.*
 htmlcov/
 .pytest_cache/
 

@@ -1,0 +1,156 @@
+# ABOUTME: Provisions dedicated storage and network isolation for build VMs.
+# ABOUTME: Preserves existing server volumes, guests and unrelated firewall rules.
+- name: Prepare isolated photo frame runner resources
+  hosts: server2
+  become: true
+  gather_facts: true
+  vars:
+    runner_bridge: virbr-pframe
+    runner_gateway: 192.168.140.1
+    runner_address: 192.168.140.2
+    runner_mac: '52:54:00:50:46:01'
+  tasks:
+    - name: Require the inspected virtualization platform
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.distribution == 'Ubuntu'
+          - ansible_facts.architecture == 'x86_64'
+          - ansible_facts.service_mgr == 'systemd'
+
+    - name: Inspect dedicated build volume
+      ansible.builtin.stat:
+        path: /dev/ubuntu-vg/photoframe-build
+      register: runner_volume_status
+
+    - name: Check unallocated build capacity
+      ansible.builtin.command:
+        argv: [vgs, --noheadings, --units, b, --nosuffix, -o, vg_free, ubuntu-vg]
+      register: runner_free_capacity
+      changed_when: false
+      check_mode: false
+
+    - name: Require capacity without resizing existing volumes
+      ansible.builtin.assert:
+        that: runner_volume_status.stat.exists or (runner_free_capacity.stdout | trim | float) >= 68719476736
+        fail_msg: A dedicated 64 GiB build volume requires unallocated capacity
+
+    - name: Allocate dedicated build volume
+      ansible.builtin.command:
+        argv: [lvcreate, -L, 64G, -n, photoframe-build, ubuntu-vg]
+        creates: /dev/ubuntu-vg/photoframe-build
+      register: runner_volume
+
+    - name: Inspect allocated volume filesystem
+      ansible.builtin.command:
+        argv: [blkid, -s, TYPE, -o, value, /dev/ubuntu-vg/photoframe-build]
+      register: runner_filesystem
+      failed_when: runner_filesystem.rc not in [0, 2]
+      changed_when: false
+      check_mode: false
+
+    - name: Preserve existing filesystem contents
+      ansible.builtin.assert:
+        that: runner_filesystem.stdout | trim == 'ext4' or (runner_volume.changed and runner_filesystem.rc == 2)
+        fail_msg: Existing build volume is not the expected ext4 filesystem; inspect it before proceeding
+      when: not ansible_check_mode
+
+    - name: Format the allocated build volume
+      ansible.builtin.command:
+        argv: [mkfs.ext4, /dev/ubuntu-vg/photoframe-build]
+      when: runner_volume.changed and runner_filesystem.rc == 2
+
+    - name: Create build storage mount point
+      ansible.builtin.file:
+        path: /var/lib/photoframe-runner
+        state: directory
+        mode: '0755'
+
+    - name: Persist dedicated build storage mount
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: '^/dev/ubuntu-vg/photoframe-build\s'
+        line: /dev/ubuntu-vg/photoframe-build /var/lib/photoframe-runner ext4 defaults,nodev,nosuid 0 2
+
+    - name: Inspect mounted build storage
+      ansible.builtin.command:
+        argv: [findmnt, -n, -o, SOURCE, --mountpoint, /var/lib/photoframe-runner]
+      changed_when: false
+      failed_when: runner_mount.rc not in [0, 1]
+      check_mode: false
+      register: runner_mount
+
+    - name: Require dedicated mount ownership
+      ansible.builtin.assert:
+        that: runner_mount.rc == 1 or (runner_mount.stdout | trim) in ['/dev/mapper/ubuntu--vg-photoframe--build', '/dev/ubuntu-vg/photoframe-build']
+
+    - name: Mount build storage
+      ansible.builtin.command:
+        argv: [mount, /var/lib/photoframe-runner]
+      when: runner_mount.rc == 1
+
+    - name: Create protected runner configuration directory
+      ansible.builtin.file:
+        path: /etc/photoframe-runner
+        state: directory
+        mode: '0700'
+
+    - name: Install scoped guest firewall rules
+      ansible.builtin.template:
+        src: runner-firewall.nft.j2
+        dest: /etc/photoframe-runner/firewall.nft
+        mode: '0600'
+        validate: /usr/sbin/nft --check --file %s
+      notify: Apply guest firewall
+
+    - name: Install persistent guest firewall service
+      ansible.builtin.template:
+        src: runner-firewall.service.j2
+        dest: /etc/systemd/system/photoframe-runner-firewall.service
+        mode: '0644'
+      notify: Apply guest firewall
+
+    - name: Enable guest firewall
+      ansible.builtin.systemd_service:
+        name: photoframe-runner-firewall
+        enabled: true
+        state: started
+        daemon_reload: true
+
+    - name: Apply isolation before starting the build network
+      ansible.builtin.meta: flush_handlers
+
+    - name: Write isolated build network definition
+      ansible.builtin.template:
+        src: runner-network.xml.j2
+        dest: /etc/photoframe-runner/network.xml
+        mode: '0600'
+
+    - name: Inspect build network
+      ansible.builtin.command:
+        argv: [virsh, net-info, photoframe-build]
+      register: runner_network
+      changed_when: false
+      failed_when: runner_network.rc not in [0, 1]
+      check_mode: false
+
+    - name: Define isolated build network
+      ansible.builtin.command:
+        argv: [virsh, net-define, /etc/photoframe-runner/network.xml]
+      when: runner_network.rc == 1
+
+    - name: Start isolated build network
+      ansible.builtin.command:
+        argv: [virsh, net-start, photoframe-build]
+      when: "runner_network.rc == 1 or runner_network.stdout is not search('Active:\\s+yes')"
+
+    - name: Enable build network after reboot
+      ansible.builtin.command:
+        argv: [virsh, net-autostart, photoframe-build]
+      changed_when: false
+
+  handlers:
+    - name: Apply guest firewall
+      ansible.builtin.systemd_service:
+        name: photoframe-runner-firewall
+        state: restarted
+        daemon_reload: true

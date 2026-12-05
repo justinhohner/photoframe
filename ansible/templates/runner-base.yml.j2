@@ -1,0 +1,62 @@
+# ABOUTME: Builds a guest image with a dedicated account and verified runner software.
+# ABOUTME: Verifies network isolation before marking the image ready for single-job use.
+package_update: true
+package_upgrade: true
+disable_root: true
+ssh_pwauth: false
+groups: [docker]
+users:
+  - name: photoframe-build
+    gecos: Photo frame build worker
+    groups: [docker]
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: null
+packages:
+  - docker.io
+  - python3
+  - python3-venv
+  - python3-pip
+  - git
+  - curl
+  - ca-certificates
+  - jq
+  - unzip
+  - libicu74
+  - libssl3t64
+  - libkrb5-3
+  - zlib1g
+runcmd:
+  - - bash
+    - -c
+    - |
+      set -euo pipefail
+      systemctl enable --now docker
+      install -d -o photoframe-build -g photoframe-build /opt/actions-runner
+      curl --fail --silent --show-error --location --proto '=https' '{{ runner_archive_url }}' -o /tmp/actions-runner.tar.gz
+      printf '%s  %s\n' '{{ runner_archive_sha256 }}' /tmp/actions-runner.tar.gz | sha256sum --check
+      tar --extract --gzip --file /tmp/actions-runner.tar.gz --directory /opt/actions-runner --no-same-owner
+      /opt/actions-runner/bin/installdependencies.sh
+      chown -R photoframe-build:photoframe-build /opt/actions-runner
+      runuser -u photoframe-build -- /opt/actions-runner/bin/Runner.Listener --version
+      curl --fail --silent --show-error --head --connect-timeout 15 https://github.com/ >/dev/null
+      rm /tmp/actions-runner.tar.gz
+      python3 - <<'PYTHON'
+      import socket
+      for address in ['{{ runner_gateway }}', '192.168.1.179', '192.168.1.52', '100.115.94.1', '192.168.122.1']:
+          with socket.socket() as connection:
+              connection.settimeout(2)
+              if connection.connect_ex((address, 22)) == 0:
+                  raise RuntimeError('Build guest can reach a private SSH endpoint')
+      with socket.create_connection(('{{ runner_gateway }}', 53), timeout=5):
+          pass
+      print('PHOTOFRAME_GUEST_ISOLATION_VERIFIED')
+      PYTHON
+      test -x /opt/actions-runner/run.sh
+      systemctl is-active --quiet docker
+      touch /var/lib/photoframe-base-ready
+      echo PHOTOFRAME_BASE_READY
+power_state:
+  mode: poweroff
+  timeout: 30
+  condition: [test, -f, /var/lib/photoframe-base-ready]

@@ -16,6 +16,26 @@ This Python Django 5.2 project to display and manage access to images. Access to
 
 ## Agent Scratch Space
 
+### Server2 runner and CI/CD — issue #20
+
+- [x] Track prerequisite work in https://github.com/justinhohner/photoframe/issues/20 before implementing cache/display features.
+- [x] Inspect repository: public, Actions enabled, no registered runners/environments/workflows, main unprotected.
+- [ ] Confirm server2 SSH address/admin identity and trusted host fingerprint; attempted connection stopped at host-key verification.
+- [x] Justin approved disposable VM isolation on server2 with a dedicated non-root build account and GitHub-hosted public-PR checks.
+- [x] Justin selected automatic Pi deployment after main passes CI.
+- [ ] Add failing tests, implement provisioning/workflows minimally, verify real jobs/integration and repeatability, then enable the approved deployment path.
+- Keep personal vault access out of ordinary builds. Existing coverage, security audits, native Ansible and real browser/container integration must be CI gates. Server2 OS/architecture/runtime remain unknown; do not bypass SSH host verification.
+
+### Drive cache and independent playback design — issue #10
+
+- [x] Capture the agreed architecture and task order in https://github.com/justinhohner/photoframe/issues/10.
+- [x] Create tests-first tasks: #11 metadata catalogue, #12 incremental Drive sync, #13 bounded cache/admission, #14 display-sized image preparation, #15 selection policies, #16 admin configuration/estimates, #17 immediate bounded playback, #18 independent native services, #19 Pi baseline/final validation.
+- [x] Cross-link existing correctness/authentication/slideshow/installer work in #6, #7, #8 and #9 without discarding their requirements.
+- Agreed: persistent local ready-image cache, separate discovery/preparation/display, first-ready playback, sequential preparation, configurable storage/download/rotation limits, stable favourites/gradual/full-library policies, honest actual/estimated admin storage reporting, current/next protection, offline playback and separate display playbook.
+- Open before affected implementation: display resolution/orientation and fit/crop/output defaults; favourites admission semantics; policy/polling/rotation/bandwidth defaults; daily-budget reset semantics; measurable Pi acceptance limits. No Rust rewrite, hosted webhook receiver or native-viewer selection is authorized.
+- Every implementation change requires a failing test run before the minimum implementation, then green regression/coverage checks. Real browser/service/device scenarios remain required where specified in each issue.
+- Issue planning only; no pipeline application code changed. Branch: `codex/issue-10-cache-design`.
+
 - Security work: branch `codex/security-hardening`, issues #1–#4 first.
 - [x] Review repository and create issues #1–#10.
 - [x] #1 Write failing access-control/CSRF tests, restrict management endpoints, verify.
@@ -85,6 +105,12 @@ This Python Django 5.2 project to display and manage access to images. Access to
 
 - Source-build implementation committed as `271e620`; 162 tests pass, aggregate coverage 96.34 percent, source helper coverage 98 percent. Build-tool and development lock audits report no known vulnerabilities. Real Pi toolchain installation completed; source compilation and final device validation remain in progress.
 
+- CI workflow/tests prepared: immutable official Actions, read-only hosted PR jobs, regression/90% coverage gate, all four dependency-lock audits, real Docker/Chrome/HTTPS integration and aggregate required gate. Red/green tests confirmed; full suite165 passed at96.34%; official checksum-verified actionlint1.7.12 passes. Real GitHub runs, runner provisioning and automatic deployment remain pending. Scoped CI/runner/deployment commit messages approved.
+
+- Server2 is reachable at verified `justin@100.115.94.1` (LAN192.168.1.179), Ubuntu26.04.1/x86_64, KVM/libvirt12,61GiB RAM. Dedicated64GiB `ubuntu-vg/photoframe-build` volume mounted at `/var/lib/photoframe-runner`; isolated `photoframe-build` NAT network/`virbr-pframe` and scoped nftables policy applied. Second real apply changed0/failed0; existing guests untouched.
+- Hosted CI green on draft PR https://github.com/justinhohner/photoframe/pull/21 after reproducing/fixing Python3.13 SQLite fixture connection leaks. GitHub App `justinhohner-photoframe-runner` (6074870), installation189427368, approved at browser action time with Administration write/Actions read/Metadata read, installed only on photoframe; private key root-only on server2. Actual App authentication/repository scope verified. Guest-image build and single-job lifecycle integration are in progress.
+
+- Disposable runner is online after tests-first fixes for supported console/cache paths and empty jq payload generation. Build workflow packages committed runtime source plus checksum, uses no deployment environment/secrets, and runs the coverage gate. Actual job execution/teardown and automatic Pi deployment remain pending.
 - Source installer regression gate after PATH and temporary-directory fixes:165 passed,96.34 percent aggregate coverage; each installation helper98 percent. CFFI and Pillow built on the actual ARMv6 Pi. Cryptography source compilation is in progress. Personal vault inspection succeeds and confirms no production item exists yet.
 
 ### Prebuilt dependency installation — Agent Scratch Space
@@ -97,6 +123,34 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - [x] Complete regression/coverage/audits, real Pi apply, verified HTTPS administrator login, and same-revision repeat apply.
 - Photo display remains a separate future playbook. Application services and generated personal-vault credentials remain the current objective.
 
+### Automatic deployment — Agent Scratch Space
+
+- [x] Validate actual isolated build, artifact publication, and single-job guest teardown/replacement.
+- [x] Add tests-first exact-current-main admission using both successful workflows.
+- [x] Integrate approved Piwheels installer and update dependency audit gates.
+- [ ] Implement unprivileged release staging and bounded root activation; no unrestricted Pi sudo.
+- [ ] Provision separate server2 deployment identity and protected timer; verify real successful/failing delivery.
+- [ ] Configure repository merge gates, finish reviewable PR, and verify main deployment.
+- Installer session is still changing the Pi. Keep this session’s Pi work read-only until it finishes.
+
+- [x] Implement bounded activation and unprivileged Piwheels release staging; actual systemd/Django integration verifies success and migration failure, backup, app UID, and maintenance response.
+- [x] Provision separate server2 delivery account/key and protected admission service; real admission check waits for main gates. Timer remains disabled.
+- [x] Finish exact-command sudo integration, final review/audits, push and hosted workflow validation.
+- [ ] After the other installer session finishes: apply device authorization/helper, verify actual Pi delivery/failure, enable polling, finish protected-main rollout.
+
+- [x] Verify exact sudoers policy with real sudo, server2 repeat apply changed0, dependency audits, and workflow lint.
+- [x] Protect main with the two verified GitHub Actions checks, PR requirement and force-push/deletion protection.
+- [x] Push bounded deployment implementation6db6ba1 and verify hosted CI47557582477 and isolated Build47557578608. Keep the PR draft and polling disabled pending actual device checks after the installer session finishes.
+
+### Pi resource baseline — Agent Scratch Space (#19)
+
+- [x] Start from clean worktree on codex/issue-19-baseline; review #10/#19 and current playback/download paths.
+- [x] Read-only Pi inventory: ARMv6/Raspbian13.6, active application revision4aa1e41; no Chromium/Firefox executable found.
+- [x] Write failing real-process resource tests and implement bounded command measurement.
+- [ ] Confirm installer session has released the Pi and select display comparison workload.
+- [ ] Capture reproducible fixture manifest, idle/server/decoding measurements, cold/warm distributions and limitations.
+- [ ] Publish baseline in #19/#10; agree resource targets before affected optimization.
+- [ ] Implement #11–#18 in documented dependency order, tests red before each change; preserve unfinished #20 deployment work.
 ### Installation signing-key transport — issue #22
 
 - Initial prebuilt installation succeeded: native extensions and pip consistency checks passed, personal vault persistence/readback succeeded, HTTPS service responded, and real administrator login passed.
