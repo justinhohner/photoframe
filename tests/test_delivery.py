@@ -110,3 +110,27 @@ def test_host_controller_installs_venv_support_and_retries_incomplete_setup():
     create = next(task for task in tasks if task.get('name') == 'Create private delivery controller environment')
     assert tasks.index(dependency) < tasks.index(create)
     assert create['ansible.builtin.command']['creates'].endswith('/bin/pip')
+
+
+def test_release_completes_a_partial_virtualenv(tmp_path):
+    import copy
+    import sys
+    import yaml
+    from tests.test_installer_artifacts import assert_expected_controller_output
+    release = tmp_path / 'release'
+    release.mkdir()
+    environment = release / 'venv'
+    subprocess.run([sys.executable, '-m', 'venv', '--without-pip', str(environment)], check=True, capture_output=True)
+    tasks = yaml.safe_load((ROOT / 'ansible/release.yml').read_text())[0]['tasks']
+    task = copy.deepcopy(next(task for task in tasks if task.get('name') == 'Create unprivileged application environment'))
+    task['ansible.builtin.command']['argv'][0] = sys.executable
+    play = [{'hosts': 'localhost', 'gather_facts': False, 'become': False,
+        'vars': {'ansible_python_interpreter': sys.executable, 'photoframe_release': str(release)}, 'tasks': [task]}]
+    path = tmp_path / 'complete.yml'
+    path.write_text(yaml.safe_dump(play))
+    result = subprocess.run([str(Path(sys.executable).with_name('ansible-playbook')), '-i', 'localhost,', '-c', 'local', str(path)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert_expected_controller_output(result.stderr)
+    assert (environment / 'bin/pip').is_file()
+    result = subprocess.run([str(environment / 'bin/python'), '-m', 'pip', '--version'], capture_output=True, text=True)
+    assert result.returncode == 0 and result.stderr == ''
