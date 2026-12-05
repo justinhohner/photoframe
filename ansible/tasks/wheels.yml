@@ -59,16 +59,16 @@
   ansible.builtin.file:
     path: '{{ photoframe_release }}/wheels'
     state: directory
-    owner: root
-    group: root
+    owner: "{{ photoframe_release_owner }}"
+    group: "{{ photoframe_release_owner }}"
     mode: '0755'
 
 - name: Transfer verified native wheels
   ansible.builtin.copy:
     src: '{{ photoframe_wheel_cache }}/{{ photoframe_wheel_platform }}/'
     dest: '{{ photoframe_release }}/wheels/'
-    owner: root
-    group: root
+    owner: "{{ photoframe_release_owner }}"
+    group: "{{ photoframe_release_owner }}"
     mode: '0644'
     directory_mode: '0755'
 
@@ -76,8 +76,8 @@
   ansible.builtin.copy:
     content: "{{ photoframe_wheel_lock }}\n"
     dest: '{{ photoframe_release }}/native.txt'
-    owner: root
-    group: root
+    owner: "{{ photoframe_release_owner }}"
+    group: "{{ photoframe_release_owner }}"
     mode: '0644'
 
 - name: Inspect verified native installation marker

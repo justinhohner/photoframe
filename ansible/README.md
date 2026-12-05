@@ -84,3 +84,25 @@ Controller and virtual-environment installer tooling have separate locks: `ansib
 Unit tests isolate external API boundaries. The proxy integration test uses actual Nginx, Gunicorn, TLS, and SQLite; the browser test uses the actual application. The opt-in vault contract test uses the real 1Password CLI dry-run and confirms that no preview item is created. The opt-in device test uses the real personal vault entry, fetched device certificate, and administrator login over verified HTTPS. Run it after applying the playbook to the configured Pi.
 
 The locked Ansible controller currently emits an upstream DSA import deprecation warning with cryptography 51. The syntax/task tests capture and validate this specific warning; other output is not suppressed. SSH uses the configured keys and retains host-key verification.
+
+## CI and application delivery
+
+Issue #20 uses hosted GitHub runners for public pull-request checks and disposable server2 VMs for source builds. Build guests receive one-job runner credentials; the repository-scoped GitHub App private key and Pi deployment key remain outside them. Both workflow files pin official Actions by commit. CI requires regression coverage, dependency audits, browser/TLS integration, and actual systemd activation tests. The activation integration combines measured container execution with local tests and checks at least 90 percent helper coverage.
+
+Server2 deployment admission checks the current public `main` SHA and requires the latest matching `push` run of both `ci.yml` and `build.yml` to complete successfully in this repository. It then drops to `photoframe-deploy`, fetches main, checks that its SHA still matches, and runs `release.yml` without Ansible privilege escalation. A changed main waits for its own gates. Build bundles are published for review; delivery checks out the admitted source SHA and installs the reviewed dependency locks.
+
+`release.yml` stages application code and its virtualenv under `/var/lib/photoframe-releases/<sha>`. It prepares the hash-pinned Piwheels artifacts on server2 using the same payload-preserving verification as the administrator installer. It never compiles native dependencies, installs OS packages, reads 1Password, or changes administrator credentials. Missing system libraries require an administrator to run `install.yml`.
+
+The Pi deployment account can invoke only `/usr/bin/python3 -I /usr/local/lib/photoframe-deploy/activation.py <40-character-lowercase-sha>` as root. The program and sudoers policy are root-owned. The helper enables the Nginx maintenance gate, stops the fixed application service, makes a SQLite backup, runs checks/migrations/static collection as `photoframe`, replaces `/opt/photoframe/current`, starts the fixed service, and verifies its admin endpoint over the local Unix socket. Repository Python and package installation never execute as root.
+
+Provision server2 from the Mac using its administrator account and a previously verified Pi known-host entry:
+
+```sh
+ansible-playbook -i ansible/runner-inventory.yml ansible/deployment.yml --extra-vars @/path/to/deployment-vars.json
+```
+
+The JSON file supplies `deployment_known_hosts` and may set `deployment_enabled`; it defaults to false. The playbook reports only the dedicated public SSH key. After the initial personal-vault-backed Pi installation is complete, apply `deployment-device.yml` from the Mac with `deployment_public_key` set to that public key. Device authorization limits the key to server2's LAN/Tailscale addresses and disables forwarding and PTYs. Keep the device administrator identity separate from delivery.
+
+Before enabling polling, verify the root helper, exact sudo command restrictions, successful application delivery, and failure behavior on the actual device. Set `deployment_enabled=true` only after those checks. The timer runs once a minute after the previous invocation finishes; admission also uses a lock. A failed SHA is recorded in `/var/lib/photoframe-deployment/last-failure` and is not automatically retried. Logs are available through `journalctl -u photoframe-deployment.service` on server2 and the root-only `/var/log/photoframe-deployment.log` on the Pi.
+
+A migration/activation failure leaves HTTP 503 maintenance enabled and does not record success. The pre-migration SQLite backup is `/var/lib/photoframe/backups/<sha>.sqlite3`. There is no automatic database rollback: an administrator must inspect the failure, select a schema-compatible release or restore the backup with the service stopped, verify application health, and then remove `/run/photoframe-maintenance`. Clear server2's failed-SHA record only after resolving the problem. The separate display playbook remains outside this delivery scope.

@@ -132,3 +132,12 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - [ ] Provision separate server2 deployment identity and protected timer; verify real successful/failing delivery.
 - [ ] Configure repository merge gates, finish reviewable PR, and verify main deployment.
 - Installer session is still changing the Pi. Keep this session’s Pi work read-only until it finishes.
+
+- [x] Implement bounded activation and unprivileged Piwheels release staging; actual systemd/Django integration verifies success and migration failure, backup, app UID, and maintenance response.
+- [x] Provision separate server2 delivery account/key and protected admission service; real admission check waits for main gates. Timer remains disabled.
+- [ ] Finish exact-command sudo integration, final review/audits, push and hosted workflow validation.
+- [ ] After the other installer session finishes: apply device authorization/helper, verify actual Pi delivery/failure, enable polling, finish protected-main rollout.
+
+- [x] Verify exact sudoers policy with real sudo, server2 repeat apply changed0, dependency audits, and workflow lint.
+- [x] Protect main with the two verified GitHub Actions checks, PR requirement and force-push/deletion protection.
+- [ ] Push the bounded deployment changes and verify hosted/isolated workflows. Keep the PR draft and polling disabled pending actual device checks after the installer session finishes.

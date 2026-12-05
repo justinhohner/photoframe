@@ -87,6 +87,17 @@ ENTRYPOINT ["/bin/sh", "-c", "runuser -u photoframe -g www-data -- python manage
             'assert response.status == 200; assert "Secure" in response.headers.get("Set-Cookie", ""); '
             'response.close(); print("HTTPS login and secure cookies verified")'], capture_output=True, text=True)
         assert check.returncode == 0, check.stdout + check.stderr
+        maintenance = subprocess.run(['docker', 'exec', container, 'python', '-c',
+            'from pathlib import Path; import ssl, urllib.request, urllib.error; '
+            'flag=Path("/run/photoframe-maintenance"); flag.touch(); '
+            'context=ssl.create_default_context(cafile="/etc/photoframe/tls/device.crt"); '
+            'request=urllib.request.Request("https://127.0.0.1/admin/login/"); '
+            'response=urllib.request.build_opener(urllib.request.HTTPSHandler(context=context), urllib.request.HTTPErrorProcessor()).open(request)'],
+            capture_output=True, text=True)
+        assert maintenance.returncode == 1
+        assert 'HTTP Error 503: Service Temporarily Unavailable' in maintenance.stderr
+        assert maintenance.stdout == ''
+        subprocess.run(['docker', 'exec', container, 'rm', '/run/photoframe-maintenance'], check=True, capture_output=True)
         permissions = subprocess.check_output(['docker', 'exec', container, 'stat', '-c', '%a %U %G',
             '/run/photoframe/gunicorn.sock'], text=True).strip()
         assert permissions == '770 photoframe www-data'

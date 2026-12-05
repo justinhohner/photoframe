@@ -1,0 +1,121 @@
+# ABOUTME: Stages an application release using only the dedicated deployment identity.
+# ABOUTME: Reuses verified Piwheels dependencies and invokes the fixed activation helper.
+- name: Deliver an admitted application release
+  hosts: photoframes
+  gather_facts: false
+  become: false
+  vars:
+    ansible_user: photoframe-deploy
+    photoframe_release_owner: photoframe-deploy
+    photoframe_release: '/var/lib/photoframe-releases/{{ photoframe_revision }}'
+  tasks:
+    - name: Require an exact application commit
+      ansible.builtin.assert:
+        that: photoframe_revision is match('^[0-9a-f]{40}$')
+
+    - name: Detect supported device platform
+      ansible.builtin.script:
+        cmd: '{{ playbook_dir }}/../installation/device.py'
+        executable: /usr/bin/python3
+      register: release_device
+      changed_when: false
+
+    - name: Read device and wheel configuration
+      ansible.builtin.set_fact:
+        photoframe_platform: '{{ release_device.stdout | from_json }}'
+        photoframe_wheels: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/files/pi-wheels.json') | from_json }}"
+
+    - name: Require supported device and preinstalled system dependencies
+      ansible.builtin.assert:
+        that: photoframe_platform.supported
+        fail_msg: Run the administrator installer to resolve device requirements.
+
+    - name: Create application release directory
+      ansible.builtin.file:
+        path: '{{ photoframe_release }}'
+        state: directory
+        mode: '0755'
+
+    - name: Create private controller archive directory
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: -photoframe-release
+      delegate_to: localhost
+      register: release_staging
+      changed_when: false
+
+    - name: Transfer committed runtime files
+      block:
+        - name: Archive admitted source revision
+          ansible.builtin.command:
+            argv: [git, '-C', '{{ playbook_dir }}/..', archive, '--format=tar', '--output={{ release_staging.path }}/application.tar', '{{ photoframe_revision }}', '--', manage.py, authenticate.py, requirements.txt, photoframe, sites, display]
+          delegate_to: localhost
+          changed_when: false
+        - name: Extract runtime files as deployment user
+          ansible.builtin.unarchive:
+            src: '{{ release_staging.path }}/application.tar'
+            dest: '{{ photoframe_release }}'
+      always:
+        - name: Remove private archive directory
+          ansible.builtin.file:
+            path: '{{ release_staging.path }}'
+            state: absent
+          delegate_to: localhost
+          changed_when: false
+
+    - name: Create unprivileged application environment
+      ansible.builtin.command:
+        argv: [/usr/bin/python3, -m, venv, '{{ photoframe_release }}/venv']
+        creates: '{{ photoframe_release }}/venv/bin/python'
+
+    - name: Transfer reviewed pip lock
+      ansible.builtin.copy:
+        src: files/pip.txt
+        dest: '{{ photoframe_release }}/pip.txt'
+        mode: '0644'
+
+    - name: Install locked pip tooling
+      ansible.builtin.pip:
+        executable: '{{ photoframe_release }}/venv/bin/pip'
+        requirements: '{{ photoframe_release }}/pip.txt'
+        extra_args: '--require-hashes --only-binary=:all:'
+      environment:
+        PIP_CONFIG_FILE: /dev/null
+
+    - name: Install verified native wheels
+      ansible.builtin.import_tasks: tasks/wheels.yml
+
+    - name: Install hash-locked application dependencies
+      ansible.builtin.pip:
+        executable: '{{ photoframe_release }}/venv/bin/pip'
+        requirements: '{{ photoframe_release }}/requirements.txt'
+        extra_args: '--require-hashes --only-binary=:all: --index-url https://pypi.org/simple'
+      environment:
+        PIP_CONFIG_FILE: /dev/null
+
+    - name: Check installed dependency consistency
+      ansible.builtin.command:
+        argv: ['{{ photoframe_release }}/venv/bin/python', -m, pip, check]
+      changed_when: false
+
+    - name: Verify native dependency imports
+      ansible.builtin.command:
+        argv: ['{{ photoframe_release }}/venv/bin/python', -c, 'from cryptography.hazmat.bindings import _rust; import _cffi_backend; from PIL import _imaging']
+      changed_when: false
+
+    - name: Mark verified native installation
+      ansible.builtin.copy:
+        content: '{{ photoframe_wheel_lock }}{{ "\n" }}'
+        dest: '{{ photoframe_release }}/.native-installed'
+        mode: '0644'
+
+    - name: Mark the staged release ready
+      ansible.builtin.copy:
+        content: '{{ photoframe_revision }}{{ "\n" }}'
+        dest: '{{ photoframe_release }}/.ready'
+        mode: '0644'
+
+    - name: Activate through the installed bounded helper
+      ansible.builtin.command:
+        argv: [sudo, -n, /usr/bin/python3, -I, /usr/local/lib/photoframe-deploy/activation.py, '{{ photoframe_revision }}']
+      changed_when: true

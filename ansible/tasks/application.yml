@@ -166,6 +166,7 @@
   when: photoframe_wheel_lock is defined
 
 - name: Prepare installation credentials on the controller
+  when: photoframe_manage_credentials | bool
   ansible.builtin.command:
     argv: "{{ photoframe_vault_command + ['prepare'] + photoframe_vault_options }}"
   vars:
@@ -177,11 +178,13 @@
   register: photoframe_prepared_credentials
 
 - name: Hold credentials only in installer memory
+  when: photoframe_manage_credentials | bool
   ansible.builtin.set_fact:
     photoframe_credentials: "{{ photoframe_prepared_credentials.stdout | from_json }}"
   no_log: true
 
 - name: Define installation command environment
+  when: photoframe_manage_credentials | bool
   ansible.builtin.set_fact:
     photoframe_environment:
       SECRET_KEY: "{{ photoframe_credentials.secret_key }}"
@@ -192,6 +195,36 @@
       DEBUG: '0'
       PYTHONDONTWRITEBYTECODE: '1'
   no_log: true
+
+- name: Read installed application environment
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import json, shlex, sys
+        from pathlib import Path
+        environment = {}
+        for line in Path(sys.argv[1]).read_text().splitlines():
+            if not line.strip() or line.lstrip().startswith('#'):
+                continue
+            key, separator, value = line.partition('=')
+            values = shlex.split(value)
+            if not separator or len(values) != 1:
+                raise ValueError('Invalid application environment assignment')
+            environment[key] = values[0]
+        print(json.dumps(environment))
+      - /etc/photoframe/environment
+  register: photoframe_installed_environment
+  changed_when: false
+  no_log: true
+  when: not photoframe_manage_credentials | bool
+
+- name: Reuse installed application environment
+  ansible.builtin.set_fact:
+    photoframe_environment: "{{ photoframe_installed_environment.stdout | from_json }}"
+  no_log: true
+  when: not photoframe_manage_credentials | bool
 
 - name: Inspect the persistent database
   ansible.builtin.stat:
@@ -255,6 +288,7 @@
   no_log: true
 
 - name: Provision administrator using secret standard input
+  when: photoframe_manage_credentials | bool
   ansible.builtin.command:
     argv: ["{{ photoframe_release }}/venv/bin/python", manage.py, provision_admin, --reset-password]
     chdir: "{{ photoframe_release }}"
@@ -267,6 +301,7 @@
   no_log: true
 
 - name: Persist and verify administrator credentials in the personal vault
+  when: photoframe_manage_credentials | bool
   block:
     - name: Save installation credentials through 1Password
       ansible.builtin.command:
@@ -286,6 +321,7 @@
         msg: Installation stopped before activation because personal vault persistence could not be verified; unlock 1Password and rerun
 
 - name: Write protected application configuration
+  when: photoframe_manage_credentials | bool
   ansible.builtin.template:
     src: environment.j2
     dest: /etc/photoframe/environment

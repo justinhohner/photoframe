@@ -1,0 +1,148 @@
+# ABOUTME: Installs protected main-branch admission and a separate delivery identity on server2.
+# ABOUTME: Keeps deployment disabled until the device helper and real delivery are verified.
+- name: Prepare automatic application delivery
+  hosts: server2
+  become: true
+  gather_facts: false
+  vars:
+    deployment_enabled: false
+  tasks:
+    - name: Require the previously trusted Pi host key
+      ansible.builtin.assert:
+        that:
+          - deployment_known_hosts is defined
+          - deployment_known_hosts | length > 40
+
+    - name: Create deployment group
+      ansible.builtin.group:
+        name: photoframe-deploy
+        system: true
+
+    - name: Create separate host deployment identity
+      ansible.builtin.user:
+        name: photoframe-deploy
+        group: photoframe-deploy
+        system: true
+        create_home: true
+        home: /var/lib/photoframe-deploy
+        shell: /bin/bash
+        password_lock: true
+
+    - name: Protect deployment home
+      ansible.builtin.file:
+        path: /var/lib/photoframe-deploy
+        owner: photoframe-deploy
+        group: photoframe-deploy
+        mode: '0700'
+
+    - name: Protect root-owned deployment admission state
+      ansible.builtin.file:
+        path: /var/lib/photoframe-deployment
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+
+    - name: Create protected configuration directory
+      ansible.builtin.file:
+        path: /etc/photoframe-deploy
+        state: directory
+        owner: root
+        group: photoframe-deploy
+        mode: '0750'
+
+    - name: Create private deployment SSH directory
+      ansible.builtin.file:
+        path: /var/lib/photoframe-deploy/.ssh
+        state: directory
+        owner: photoframe-deploy
+        group: photoframe-deploy
+        mode: '0700'
+
+    - name: Generate dedicated deployment SSH identity
+      ansible.builtin.command:
+        argv: [/usr/sbin/runuser, -u, photoframe-deploy, '--', /usr/bin/ssh-keygen, -q, -t, ed25519, -N, '', -C, photoframe-server2-deployment, -f, /var/lib/photoframe-deploy/.ssh/id_ed25519]
+        creates: /var/lib/photoframe-deploy/.ssh/id_ed25519
+
+    - name: Install the verified Pi host key
+      ansible.builtin.copy:
+        content: '{{ deployment_known_hosts }}{{ "\n" }}'
+        dest: /var/lib/photoframe-deploy/.ssh/known_hosts
+        owner: photoframe-deploy
+        group: photoframe-deploy
+        mode: '0600'
+
+    - name: Install host delivery prerequisites
+      ansible.builtin.apt:
+        name: [python3-venv, git, openssh-client]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create private delivery controller environment
+      ansible.builtin.command:
+        argv: [/usr/sbin/runuser, -u, photoframe-deploy, '--', /usr/bin/python3, -m, venv, /var/lib/photoframe-deploy/venv]
+        creates: /var/lib/photoframe-deploy/venv/bin/pip
+
+    - name: Install reviewed admission and delivery programs
+      ansible.builtin.copy:
+        src: '{{ item.src }}'
+        dest: '/usr/local/lib/photoframe-runner/{{ item.name }}'
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - {src: '{{ playbook_dir }}/../installation/github.py', name: github.py}
+        - {src: '{{ playbook_dir }}/../installation/release.py', name: release.py}
+        - {src: files/check-deployment.sh, name: check-deployment.sh}
+        - {src: files/deploy.sh, name: deploy.sh}
+
+    - name: Write fixed delivery configuration
+      ansible.builtin.template:
+        src: deployment.env.j2
+        dest: /etc/photoframe-deploy/environment
+        owner: root
+        group: photoframe-deploy
+        mode: '0640'
+
+    - name: Install application-only deployment inventory
+      ansible.builtin.copy:
+        content: |
+          all:
+            children:
+              photoframes:
+                hosts:
+                  piframe:
+                    ansible_host: 192.168.1.52
+                    ansible_user: photoframe-deploy
+                    ansible_python_interpreter: /usr/bin/python3
+        dest: /etc/photoframe-deploy/inventory.yml
+        owner: root
+        group: photoframe-deploy
+        mode: '0640'
+
+    - name: Install delivery admission units
+      ansible.builtin.template:
+        src: 'deployment.{{ item }}.j2'
+        dest: '/etc/systemd/system/photoframe-deployment.{{ item }}'
+        owner: root
+        group: root
+        mode: '0644'
+      loop: [service, timer]
+
+    - name: Set deployment polling activation policy
+      ansible.builtin.systemd_service:
+        name: photoframe-deployment.timer
+        daemon_reload: true
+        enabled: '{{ deployment_enabled | bool }}'
+        state: "{{ 'started' if deployment_enabled | bool else 'stopped' }}"
+
+    - name: Read the public device authorization key
+      ansible.builtin.command:
+        argv: [/usr/bin/cat, /var/lib/photoframe-deploy/.ssh/id_ed25519.pub]
+      changed_when: false
+      register: deployment_public_key
+
+    - name: Report public device authorization material
+      ansible.builtin.debug:
+        msg: '{{ deployment_public_key.stdout }}'

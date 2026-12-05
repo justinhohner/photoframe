@@ -73,7 +73,9 @@ jobs:
           python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.txt
           python -m playwright install --with-deps chrome
       - name: Exercise actual containers, browser and native HTTPS proxy
-        run: python -m pytest tests/test_container.py tests/test_installer_proxy.py -m container --no-cov -q
+        run: |
+          python -m pytest -q -m 'not vault and not device'
+          python -m coverage report --include='*/installation/activation.py' --fail-under=90
 
   required:
     name: Required CI gates

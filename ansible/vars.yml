@@ -6,3 +6,4 @@ photoframe_item_title: photoframe admin
 photoframe_revision: HEAD
 photoframe_update_os: true
 photoframe_extra_hostnames: []
+photoframe_manage_credentials: true

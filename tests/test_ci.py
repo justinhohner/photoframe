@@ -40,7 +40,7 @@ def test_ci_runs_real_tests_audits_and_integration():
         if 'pip_audit -r ' in line:
             assert (ROOT / line.split(' -r ', 1)[1].split()[0]).is_file()
     assert 'playwright install --with-deps chrome' in commands['integration']
-    assert 'tests/test_container.py tests/test_installer_proxy.py -m container --no-cov -q' in commands['integration']
+    assert "python -m pytest -q -m 'not vault and not device'" in commands['integration']
     assert set(jobs['required']['needs']) == {'tests', 'audit', 'integration'}
     assert jobs['required']['if'] == '${{ always() }}'
     for name in ['TESTS', 'AUDIT', 'INTEGRATION']:
@@ -68,3 +68,10 @@ def test_local_build_has_no_deployment_credentials_and_packages_committed_source
 def test_workflow_linter_knows_the_registered_runner_label():
     configuration = yaml.safe_load((ROOT / '.github/actionlint.yaml').read_text())
     assert configuration['self-hosted-runner']['labels'] == ['photoframe-build']
+
+
+def test_integration_requires_real_activation_and_its_combined_coverage():
+    steps = workflow()['jobs']['integration']['steps']
+    commands = '\n'.join(step.get('run', '') for step in steps)
+    assert "python -m pytest -q -m 'not vault and not device'" in commands
+    assert "coverage report --include='*/installation/activation.py' --fail-under=90" in commands

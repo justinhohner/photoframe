@@ -111,6 +111,7 @@
       - "{{ photoframe_url }}"
 
 - name: Verify personal vault access without creating credentials
+  when: photoframe_manage_credentials | bool
   block:
     - name: Inspect the installation vault item
       ansible.builtin.command:
@@ -134,9 +135,16 @@
   register: photoframe_environment_status
 
 - name: Protect credentials of an installed application
+  when: photoframe_manage_credentials | bool
   ansible.builtin.assert:
     that: not photoframe_environment_status.stat.exists or (photoframe_vault_status.stdout | from_json).exists
     fail_msg: Application configuration exists without its vault item; recover the vault credentials before reinstalling
+
+- name: Require existing application configuration for deployment
+  ansible.builtin.assert:
+    that: photoframe_environment_status.stat.exists
+    fail_msg: Complete personal-vault-backed installation before automatic deployment
+  when: not photoframe_manage_credentials | bool
 
 - name: Report detected device
   ansible.builtin.debug:
