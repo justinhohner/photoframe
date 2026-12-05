@@ -18,8 +18,8 @@ This Python Django 4.0 project to display and manage access to images. Access to
 
 - Security work: branch `codex/security-hardening`, issues #1–#4 first.
 - [x] Review repository and create issues #1–#10.
-- [ ] #1 Write failing access-control/CSRF tests, restrict management endpoints, verify.
-- [ ] #2 Write failing path/token tests, confine downloads and replace pickle, verify.
+- [x] #1 Write failing access-control/CSRF tests, restrict management endpoints, verify.
+- [x] #2 Write failing path/token tests, confine downloads and replace pickle, verify.
 - [ ] #3 Test and harden settings, startup, and administrator provisioning.
 - [ ] #4 Upgrade supported dependencies, audit, and verify regressions.
 - [ ] Run coverage and deployment checks; review and commit changes.
