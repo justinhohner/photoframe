@@ -1,0 +1,17 @@
+# ABOUTME: Rebuilds the affected system WebP library under a private build identity.
+# ABOUTME: Defaults to staging and decoder validation before optional package installation.
+- name: Repair ARMv6 native WebP decoding
+  hosts: photoframes
+  gather_facts: false
+  become: true
+  vars:
+    photoframe_webp_install: false
+    photoframe_webp_python: /opt/photoframe/current/venv/bin/python
+  tasks:
+    - name: Build and validate the approved native library repair
+      ansible.builtin.import_tasks: tasks/webp.yml
+    - name: Restart the fixed application service after the library repair
+      ansible.builtin.systemd_service:
+        name: photoframe
+        state: restarted
+      when: photoframe_webp_install | bool

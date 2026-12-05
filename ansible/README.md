@@ -113,3 +113,32 @@ The JSON file supplies `deployment_known_hosts` and may set `deployment_enabled`
 Before enabling polling, verify the root helper, exact sudo command restrictions, successful application delivery, and failure behavior on the actual device. Set `deployment_enabled=true` only after those checks. The timer runs once a minute after the previous invocation finishes; admission also uses a lock. A failed SHA is recorded in `/var/lib/photoframe-deployment/last-failure` and is not automatically retried. Logs are available through `journalctl -u photoframe-deployment.service` on server2 and the root-only `/var/log/photoframe-deployment.log` on the Pi.
 
 A migration/activation failure leaves HTTP 503 maintenance enabled and does not record success. The pre-migration SQLite backup is `/var/lib/photoframe/backups/<sha>.sqlite3`. There is no automatic database rollback: an administrator must inspect the failure, select a schema-compatible release or restore the backup with the service stopped, verify application health, and then remove `/run/photoframe-maintenance`. Clear server2's failed-SHA record only after resolving the problem. The separate display playbook remains outside this delivery scope.
+
+## ARMv6 WebP repair (#23)
+
+The signed Raspbian Trixie libwebp 1.5.0-0.1 build selects NEON without checking the CPU at runtime. A real Pi Zero decode reproduced SIGILL inside that system library; see [the upstream report](https://github.com/raspberrypi/trixie-feedback/issues/122). Python/Piwheels payloads remain unchanged.
+
+Justin approved an isolated rebuild for this library. `webp-rebuild.yml` uses the original hash-pinned upstream archive and Debian packaging. It builds as `photoframe-build`, with no application credentials, one job and explicit ARMv6/VFP flags. `WEBP_HAVE_NEON_RTCD=1` enables the upstream runtime check. Debian packaging retains dependency metadata; the local version is 1.5.0-0.1+photoframe1. Sources with other installed package versions require review instead of an automatic downgrade.
+
+The standalone playbook defaults to staging only:
+
+```sh
+ansible-playbook -i ansible/inventory.yml ansible/webp-rebuild.yml
+```
+
+After reviewing `build.log` and testing staged libraries on the actual device, use `--extra-vars photoframe_webp_install=true` to install all required runtime and already-installed companion packages in one APT transaction with removals prohibited. The application is restarted after successful installed-library decoding checks. Coordinate this operation with other administrators: do not compile, install packages or restart services during performance measurements or another deployment.
+
+The application installer probes actual WebP decoding before creating credentials. Only SIGILL on the reviewed ARMv6/package combination triggers this rebuild. It then verifies real JPEG, PNG, lossy WebP and lossless WebP decoding before provisioning. Application-only CD performs the format checks but has no permission to rebuild/install system libraries; an incompatible runtime fails before activation. The rest of the Python dependencies continue to use verified Piwheels.
+
+Build logs and packages remain under `/var/cache/photoframe-build/webp-<package-version>-<input-hash>`; protected installation copies go to `/var/cache/photoframe-native`. The script refuses root execution and uses the standard Debian binary build, including its normal check phase. Actual image decoding remains the required hardware acceptance test even if upstream's build has no registered tests.
+## Local HDMI kiosk
+
+With the application installed and the Pi logged into its labwc desktop, run:
+
+```sh
+.venv/bin/ansible-playbook -i ansible/inventory.yml ansible/kiosk.yml
+```
+
+The playbook installs Cog, adds the device's public certificate to the Pi's trust store, and starts the fullscreen slideshow in the inventory user's Wayland session. Cog uses software rendering to support the Pi Zero W graphics stack. Labwc starts the user service on subsequent desktop logins. On a Pi configured for desktop auto-login, this happens at boot. Rerun the kiosk playbook after the application installer renews the device certificate.
+
+To exit the current kiosk session from SSH, run `systemctl --user stop photoframe-kiosk.service` as the desktop user. To disable startup, also remove the marked Photo Frame block in `~/.config/labwc/autostart`.

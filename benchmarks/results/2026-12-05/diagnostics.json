@@ -1,0 +1,901 @@
+{
+  "status": "diagnostic; timing not accepted as controlled baseline",
+  "reason": "Concurrent root package activity/load was observed during the cohort; repeat in a reserved quiet window.",
+  "target": {
+    "width": 1024,
+    "height": 768,
+    "refresh_hz": 60,
+    "rotation_degrees": 0
+  },
+  "application_revision_at_start": "4aa1e4106269cfdac6543d668c55b7c61bd5c863",
+  "fixture_manifest": "fixtures.json",
+  "runs": [
+    {
+      "fixture": "display.jpg",
+      "mode": "decode",
+      "repetition": 0,
+      "resources": {
+        "minimum_system_available_bytes": 246145024,
+        "maximum_system_swap_used_bytes": 105238528,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 2.253278183998191,
+        "user_cpu_seconds": 1.7871199999999998,
+        "system_cpu_seconds": 0.212522,
+        "peak_child_rss_bytes": 31473664,
+        "major_page_faults": 9,
+        "input_blocks": 1440,
+        "output_blocks": 8,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "decode",
+        "oriented_dimensions": [
+          1024,
+          768
+        ],
+        "output_bytes": 0,
+        "operation_seconds": 0.46503818099881755
+      }
+    },
+    {
+      "fixture": "display.jpg",
+      "mode": "decode",
+      "repetition": 1,
+      "resources": {
+        "minimum_system_available_bytes": 246673408,
+        "maximum_system_swap_used_bytes": 105238528,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 2.1811534679982287,
+        "user_cpu_seconds": 1.771485,
+        "system_cpu_seconds": 0.214135,
+        "peak_child_rss_bytes": 31473664,
+        "major_page_faults": 0,
+        "input_blocks": 0,
+        "output_blocks": 8,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "decode",
+        "oriented_dimensions": [
+          1024,
+          768
+        ],
+        "output_bytes": 0,
+        "operation_seconds": 0.5292879299995548
+      }
+    },
+    {
+      "fixture": "display.jpg",
+      "mode": "decode",
+      "repetition": 2,
+      "resources": {
+        "minimum_system_available_bytes": 246689792,
+        "maximum_system_swap_used_bytes": 105238528,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 2.100988784000947,
+        "user_cpu_seconds": 1.866399,
+        "system_cpu_seconds": 0.13973,
+        "peak_child_rss_bytes": 31473664,
+        "major_page_faults": 0,
+        "input_blocks": 0,
+        "output_blocks": 8,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "decode",
+        "oriented_dimensions": [
+          1024,
+          768
+        ],
+        "output_bytes": 0,
+        "operation_seconds": 0.45644821600217256
+      }
+    },
+    {
+      "fixture": "display.jpg",
+      "mode": "fit",
+      "repetition": 0,
+      "resources": {
+        "minimum_system_available_bytes": 238878720,
+        "maximum_system_swap_used_bytes": 105238528,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 2.67633153800125,
+        "user_cpu_seconds": 2.335858,
+        "system_cpu_seconds": 0.108415,
+        "peak_child_rss_bytes": 31473664,
+        "major_page_faults": 1,
+        "input_blocks": 344,
+        "output_blocks": 392,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "fit",
+        "oriented_dimensions": [
+          1024,
+          768
+        ],
+        "output_bytes": 195103,
+        "operation_seconds": 0.9361593410030764
+      }
+    },
+    {
+      "fixture": "display.jpg",
+      "mode": "fit",
+      "repetition": 1,
+      "resources": {
+        "minimum_system_available_bytes": 241262592,
+        "maximum_system_swap_used_bytes": 105238528,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 2.685709503999533,
+        "user_cpu_seconds": 2.28776,
+        "system_cpu_seconds": 0.19721999999999998,
+        "peak_child_rss_bytes": 31473664,
+        "major_page_faults": 0,
+        "input_blocks": 0,
+        "output_blocks": 392,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "fit",
+        "oriented_dimensions": [
+          1024,
+          768
+        ],
+        "output_bytes": 195103,
+        "operation_seconds": 0.9146024259971455
+      }
+    },
+    {
+      "fixture": "display.jpg",
+      "mode": "fit",
+      "repetition": 2,
+      "resources": {
+        "minimum_system_available_bytes": 241094656,
+        "maximum_system_swap_used_bytes": 105238528,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 2.6774455400009174,
+        "user_cpu_seconds": 2.241704,
+        "system_cpu_seconds": 0.21015899999999998,
+        "peak_child_rss_bytes": 31473664,
+        "major_page_faults": 0,
+        "input_blocks": 0,
+        "output_blocks": 392,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "fit",
+        "oriented_dimensions": [
+          1024,
+          768
+        ],
+        "output_bytes": 195103,
+        "operation_seconds": 0.914409428001818
+      }
+    },
+    {
+      "fixture": "display.jpg",
+      "mode": "crop",
+      "repetition": 0,
+      "resources": {
+        "minimum_system_available_bytes": 241184768,
+        "maximum_system_swap_used_bytes": 105238528,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 2.6543076320012915,
+        "user_cpu_seconds": 2.290369,
+        "system_cpu_seconds": 0.146818,
+        "peak_child_rss_bytes": 31473664,
+        "major_page_faults": 0,
+        "input_blocks": 0,
+        "output_blocks": 392,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "crop",
+        "oriented_dimensions": [
+          1024,
+          768
+        ],
+        "output_bytes": 195103,
+        "operation_seconds": 0.9795401750016026
+      }
+    },
+    {
+      "fixture": "display.jpg",
+      "mode": "crop",
+      "repetition": 1,
+      "resources": {
+        "minimum_system_available_bytes": 241266688,
+        "maximum_system_swap_used_bytes": 105238528,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 2.582639915002801,
+        "user_cpu_seconds": 2.239107,
+        "system_cpu_seconds": 0.167686,
+        "peak_child_rss_bytes": 31473664,
+        "major_page_faults": 0,
+        "input_blocks": 0,
+        "output_blocks": 392,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "crop",
+        "oriented_dimensions": [
+          1024,
+          768
+        ],
+        "output_bytes": 195103,
+        "operation_seconds": 0.9528832789983426
+      }
+    },
+    {
+      "fixture": "display.jpg",
+      "mode": "crop",
+      "repetition": 2,
+      "resources": {
+        "minimum_system_available_bytes": 241106944,
+        "maximum_system_swap_used_bytes": 105238528,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 2.6582176240008266,
+        "user_cpu_seconds": 2.33323,
+        "system_cpu_seconds": 0.139595,
+        "peak_child_rss_bytes": 31473664,
+        "major_page_faults": 0,
+        "input_blocks": 0,
+        "output_blocks": 392,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "crop",
+        "oriented_dimensions": [
+          1024,
+          768
+        ],
+        "output_bytes": 195103,
+        "operation_seconds": 0.9005584850019659
+      }
+    },
+    {
+      "fixture": "landscape.jpg",
+      "mode": "decode",
+      "repetition": 0,
+      "resources": {
+        "minimum_system_available_bytes": 179208192,
+        "maximum_system_swap_used_bytes": 134418432,
+        "system_swap_in_pages": 657,
+        "system_swap_out_pages": 7339,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 12.67423057400083,
+        "user_cpu_seconds": 4.21801,
+        "system_cpu_seconds": 2.84171,
+        "peak_child_rss_bytes": 112877568,
+        "major_page_faults": 445,
+        "input_blocks": 10304,
+        "output_blocks": 8,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "decode",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 0,
+        "operation_seconds": 10.731410153002798
+      }
+    },
+    {
+      "fixture": "landscape.jpg",
+      "mode": "decode",
+      "repetition": 1,
+      "resources": {
+        "minimum_system_available_bytes": 204242944,
+        "maximum_system_swap_used_bytes": 132358144,
+        "system_swap_in_pages": 41,
+        "system_swap_out_pages": 45,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 5.195896757999435,
+        "user_cpu_seconds": 4.094717,
+        "system_cpu_seconds": 0.518066,
+        "peak_child_rss_bytes": 114561024,
+        "major_page_faults": 11,
+        "input_blocks": 9928,
+        "output_blocks": 8,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "decode",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 0,
+        "operation_seconds": 3.264207284002623
+      }
+    },
+    {
+      "fixture": "landscape.jpg",
+      "mode": "decode",
+      "repetition": 2,
+      "resources": {
+        "minimum_system_available_bytes": 176066560,
+        "maximum_system_swap_used_bytes": 132616192,
+        "system_swap_in_pages": 1,
+        "system_swap_out_pages": 64,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 5.075333239001338,
+        "user_cpu_seconds": 4.108259,
+        "system_cpu_seconds": 0.45537299999999997,
+        "peak_child_rss_bytes": 114561024,
+        "major_page_faults": 21,
+        "input_blocks": 944,
+        "output_blocks": 8,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "decode",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 0,
+        "operation_seconds": 3.179731620999519
+      }
+    },
+    {
+      "fixture": "landscape.jpg",
+      "mode": "fit",
+      "repetition": 0,
+      "resources": {
+        "minimum_system_available_bytes": 111157248,
+        "maximum_system_swap_used_bytes": 136933376,
+        "system_swap_in_pages": 79,
+        "system_swap_out_pages": 1080,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 12.242597380998632,
+        "user_cpu_seconds": 9.36371,
+        "system_cpu_seconds": 1.039312,
+        "peak_child_rss_bytes": 178282496,
+        "major_page_faults": 10,
+        "input_blocks": 2600,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "fit",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173668,
+        "operation_seconds": 10.482389229997352
+      }
+    },
+    {
+      "fixture": "landscape.jpg",
+      "mode": "fit",
+      "repetition": 1,
+      "resources": {
+        "minimum_system_available_bytes": 113831936,
+        "maximum_system_swap_used_bytes": 136908800,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 10.845123869999952,
+        "user_cpu_seconds": 8.841893,
+        "system_cpu_seconds": 0.6725369999999999,
+        "peak_child_rss_bytes": 178319360,
+        "major_page_faults": 45,
+        "input_blocks": 14832,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "fit",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173668,
+        "operation_seconds": 8.526604880000377
+      }
+    },
+    {
+      "fixture": "landscape.jpg",
+      "mode": "fit",
+      "repetition": 2,
+      "resources": {
+        "minimum_system_available_bytes": 111603712,
+        "maximum_system_swap_used_bytes": 136904704,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 9.82156588900034,
+        "user_cpu_seconds": 8.471466,
+        "system_cpu_seconds": 0.652411,
+        "peak_child_rss_bytes": 178348032,
+        "major_page_faults": 0,
+        "input_blocks": 0,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "fit",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173668,
+        "operation_seconds": 8.015150900999288
+      }
+    },
+    {
+      "fixture": "landscape.jpg",
+      "mode": "crop",
+      "repetition": 0,
+      "resources": {
+        "minimum_system_available_bytes": 115023872,
+        "maximum_system_swap_used_bytes": 136900608,
+        "system_swap_in_pages": 38,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 9.750073151000834,
+        "user_cpu_seconds": 8.436318,
+        "system_cpu_seconds": 0.598389,
+        "peak_child_rss_bytes": 178319360,
+        "major_page_faults": 0,
+        "input_blocks": 0,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "crop",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173668,
+        "operation_seconds": 7.975503321002179
+      }
+    },
+    {
+      "fixture": "landscape.jpg",
+      "mode": "crop",
+      "repetition": 1,
+      "resources": {
+        "minimum_system_available_bytes": 112877568,
+        "maximum_system_swap_used_bytes": 136736768,
+        "system_swap_in_pages": 451,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 12.420511300999351,
+        "user_cpu_seconds": 8.765261,
+        "system_cpu_seconds": 0.588855,
+        "peak_child_rss_bytes": 178319360,
+        "major_page_faults": 0,
+        "input_blocks": 456,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "crop",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173668,
+        "operation_seconds": 9.32661733599889
+      }
+    },
+    {
+      "fixture": "landscape.jpg",
+      "mode": "crop",
+      "repetition": 2,
+      "resources": {
+        "minimum_system_available_bytes": 112705536,
+        "maximum_system_swap_used_bytes": 134926336,
+        "system_swap_in_pages": 2,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 9.903572834999068,
+        "user_cpu_seconds": 8.377008,
+        "system_cpu_seconds": 0.7318749999999999,
+        "peak_child_rss_bytes": 178319360,
+        "major_page_faults": 2,
+        "input_blocks": 5936,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "crop",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173668,
+        "operation_seconds": 8.043309871001838
+      }
+    },
+    {
+      "fixture": "landscape.png",
+      "mode": "decode",
+      "repetition": 0,
+      "resources": {
+        "minimum_system_available_bytes": 186626048,
+        "maximum_system_swap_used_bytes": 134914048,
+        "system_swap_in_pages": 2,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 6.296000960999663,
+        "user_cpu_seconds": 5.181298,
+        "system_cpu_seconds": 0.6066389999999999,
+        "peak_child_rss_bytes": 114651136,
+        "major_page_faults": 0,
+        "input_blocks": 33856,
+        "output_blocks": 8,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "decode",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 0,
+        "operation_seconds": 4.53309104499931
+      }
+    },
+    {
+      "fixture": "landscape.png",
+      "mode": "decode",
+      "repetition": 1,
+      "resources": {
+        "minimum_system_available_bytes": 208445440,
+        "maximum_system_swap_used_bytes": 134893568,
+        "system_swap_in_pages": 1,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 6.136567079000088,
+        "user_cpu_seconds": 5.201007,
+        "system_cpu_seconds": 0.48084699999999997,
+        "peak_child_rss_bytes": 114601984,
+        "major_page_faults": 0,
+        "input_blocks": 0,
+        "output_blocks": 8,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "decode",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 0,
+        "operation_seconds": 4.350369200001296
+      }
+    },
+    {
+      "fixture": "landscape.png",
+      "mode": "decode",
+      "repetition": 2,
+      "resources": {
+        "minimum_system_available_bytes": 197120000,
+        "maximum_system_swap_used_bytes": 134881280,
+        "system_swap_in_pages": 1,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 6.103999147999275,
+        "user_cpu_seconds": 5.122161,
+        "system_cpu_seconds": 0.543858,
+        "peak_child_rss_bytes": 114651136,
+        "major_page_faults": 0,
+        "input_blocks": 0,
+        "output_blocks": 8,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "decode",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 0,
+        "operation_seconds": 4.332851579001726
+      }
+    },
+    {
+      "fixture": "landscape.png",
+      "mode": "fit",
+      "repetition": 0,
+      "resources": {
+        "minimum_system_available_bytes": 112717824,
+        "maximum_system_swap_used_bytes": 134860800,
+        "system_swap_in_pages": 7,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 11.138469974001055,
+        "user_cpu_seconds": 9.578148,
+        "system_cpu_seconds": 0.668014,
+        "peak_child_rss_bytes": 178376704,
+        "major_page_faults": 0,
+        "input_blocks": 496,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "fit",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173526,
+        "operation_seconds": 9.287495084998227
+      }
+    },
+    {
+      "fixture": "landscape.png",
+      "mode": "fit",
+      "repetition": 1,
+      "resources": {
+        "minimum_system_available_bytes": 112189440,
+        "maximum_system_swap_used_bytes": 134828032,
+        "system_swap_in_pages": 1,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 11.035544058999221,
+        "user_cpu_seconds": 9.42681,
+        "system_cpu_seconds": 0.8236049999999999,
+        "peak_child_rss_bytes": 178376704,
+        "major_page_faults": 0,
+        "input_blocks": 18912,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "fit",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173526,
+        "operation_seconds": 9.318443445001321
+      }
+    },
+    {
+      "fixture": "landscape.png",
+      "mode": "fit",
+      "repetition": 2,
+      "resources": {
+        "minimum_system_available_bytes": 112496640,
+        "maximum_system_swap_used_bytes": 134819840,
+        "system_swap_in_pages": 3,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 11.29292456499752,
+        "user_cpu_seconds": 9.689063,
+        "system_cpu_seconds": 0.69982,
+        "peak_child_rss_bytes": 178376704,
+        "major_page_faults": 0,
+        "input_blocks": 11432,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "fit",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173526,
+        "operation_seconds": 9.470013595000637
+      }
+    },
+    {
+      "fixture": "landscape.png",
+      "mode": "crop",
+      "repetition": 0,
+      "resources": {
+        "minimum_system_available_bytes": 112521216,
+        "maximum_system_swap_used_bytes": 134787072,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 11.165241572998639,
+        "user_cpu_seconds": 9.567277,
+        "system_cpu_seconds": 0.706506,
+        "peak_child_rss_bytes": 178323456,
+        "major_page_faults": 0,
+        "input_blocks": 16184,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "crop",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173526,
+        "operation_seconds": 9.391401271001087
+      }
+    },
+    {
+      "fixture": "landscape.png",
+      "mode": "crop",
+      "repetition": 1,
+      "resources": {
+        "minimum_system_available_bytes": 112664576,
+        "maximum_system_swap_used_bytes": 134782976,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 11.103150096998434,
+        "user_cpu_seconds": 9.607939,
+        "system_cpu_seconds": 0.693356,
+        "peak_child_rss_bytes": 178327552,
+        "major_page_faults": 0,
+        "input_blocks": 17192,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "crop",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173526,
+        "operation_seconds": 9.390341509999416
+      }
+    },
+    {
+      "fixture": "landscape.png",
+      "mode": "crop",
+      "repetition": 2,
+      "resources": {
+        "minimum_system_available_bytes": 111804416,
+        "maximum_system_swap_used_bytes": 134782976,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": 0,
+        "timed_out": false,
+        "wall_seconds": 11.216831729998376,
+        "user_cpu_seconds": 9.677735,
+        "system_cpu_seconds": 0.646508,
+        "peak_child_rss_bytes": 178372608,
+        "major_page_faults": 0,
+        "input_blocks": 17024,
+        "output_blocks": 352,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      },
+      "operation": {
+        "mode": "crop",
+        "oriented_dimensions": [
+          4000,
+          3000
+        ],
+        "output_bytes": 173526,
+        "operation_seconds": 9.413602911998169
+      }
+    },
+    {
+      "fixture": "landscape.webp",
+      "mode": "decode",
+      "repetition": 0,
+      "resources": {
+        "minimum_system_available_bytes": 228597760,
+        "maximum_system_swap_used_bytes": 134778880,
+        "system_swap_in_pages": 0,
+        "system_swap_out_pages": 0,
+        "system_memory_sample_interval_seconds": 0.25,
+        "returncode": -4,
+        "timed_out": false,
+        "wall_seconds": 1.9059381339975516,
+        "user_cpu_seconds": 1.415463,
+        "system_cpu_seconds": 0.28907299999999997,
+        "peak_child_rss_bytes": 68067328,
+        "major_page_faults": 9,
+        "input_blocks": 4616,
+        "output_blocks": 0,
+        "rss_scope": "kernel child high-water mark; not simultaneous process-tree memory",
+        "io_scope": "kernel block operations; not logical application bytes or total SD writes"
+      }
+    }
+  ]
+}

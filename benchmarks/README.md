@@ -32,3 +32,13 @@ python3 benchmarks/kiosk.py --release /opt/photoframe/current --data /private/ca
 ```
 
 Keep all observed measurements distinct from acceptance budgets. Agree memory/latency/storage/transfer limits with Justin after baseline collection. Playback, offline/cold boot and Drive latency require their real service/browser/Google integrations; report unavailable measurements explicitly. Known device failures are tracked separately, including #23 for the system libwebp ARMv6 dispatch bug.
+
+For installed management commands that already use protected JSON stdin, `--forward-stdin` passes that stream through without storing it or putting it in process arguments. Ordinary measurements still provide no input by default. `ansible/measure-drive.yml` uses this path to call the installed `test_drive --no-color` command three times as the application user. It lists folder metadata only; it does not run image downloading. Raw folder names and IDs stay in a0700 application-owned temporary directory, with0600 command logs. `reports.py` exports only whitelisted numeric counters and folder count, and rejects a handled management-command error as a successful sample. No personal-vault operation is involved. Run this measurement only after build/package work has finished.
+
+`monitor.py` samples the application and kiosk cgroups independently, including CPU counters and summed proportional memory (PSS). Summed RSS is also retained and labelled separately. Missing PSS remains unavailable rather than becoming a false zero. Global CPU, swap, SD-sector and loopback/Wi-Fi counters include all host activity; network counters are not a Drive content-download meter. Run the monitor as an administrator if reading another user's PSS requires it. It never reads process arguments or photo data. Collection duration/interval are bounded and sampling CPU overhead is reported.
+
+```sh
+python3 -I benchmarks/monitor.py --application /sys/fs/cgroup/SERVICE_GROUP --kiosk /sys/fs/cgroup/KIOSK_GROUP --seconds 60 --interval 2
+```
+
+Resolve the real groups from systemd's `ControlGroup` property. Workload results include Unix and monotonic start times for alignment with service samples. All sampled memory peaks remain observations at the stated interval; the command wrapper's kernel child RSS high-water mark has a different scope.

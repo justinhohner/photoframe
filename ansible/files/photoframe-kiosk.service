@@ -1,0 +1,11 @@
+# ABOUTME: Runs the Photo Frame slideshow in the local labwc desktop session.
+# ABOUTME: Restarts the fullscreen browser if it exits unexpectedly.
+[Unit]
+Description=Photo Frame kiosk
+
+[Service]
+Environment=LIBGL_ALWAYS_SOFTWARE=1
+Environment=COG_PLATFORM_WL_VIEW_FULLSCREEN=1
+ExecStart=/usr/bin/cog --platform=wl https://127.0.0.1/kiosk/
+Restart=on-failure
+RestartSec=5
