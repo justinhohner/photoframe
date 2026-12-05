@@ -131,3 +131,94 @@ def test_upload_does_not_disclose_filesystem_errors(client, administrator, tmp_p
     assert str(tmp_path) not in response.content.decode()
     assert response.status_code == 400
     assert any(record.status_code == 400 for record in caplog.records)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('endpoint', ['authenticate', 'test-connection'])
+def test_authorized_request_without_configuration(client, administrator, endpoint):
+    client.force_login(administrator)
+    response = client.post(f'/sites/{endpoint}/')
+    if endpoint == 'authenticate':
+        from django.contrib.messages import get_messages
+        assert response.status_code == 302
+        assert [str(message) for message in get_messages(response.wsgi_request)] == [
+            'Please create a Google Drive configuration first.'
+        ]
+    else:
+        assert response.json() == {'success': False, 'error': 'No configuration found'}
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('endpoint', ['authenticate', 'test-connection'])
+def test_authorized_request_with_missing_credentials(client, administrator, tmp_path, settings, endpoint):
+    from django.contrib.messages import get_messages
+    from sites.models import GoogleDriveConfig, SiteConnection
+    settings.BASE_DIR = tmp_path
+    connection = SiteConnection.objects.create(name='Frame', site_type='google_drive')
+    GoogleDriveConfig.objects.create(site_connection=connection, folder_id='folder')
+    client.force_login(administrator)
+    response = client.post(f'/sites/{endpoint}/')
+    if endpoint == 'authenticate':
+        assert response.status_code == 302
+        assert [str(message) for message in get_messages(response.wsgi_request)] == [
+            'Authentication failed: Credentials file not found'
+        ]
+    else:
+        assert response.json() == {'success': False, 'error': 'Credentials file not found'}
+
+
+@pytest.mark.django_db
+def test_upload_requires_file(client, administrator, caplog):
+    client.force_login(administrator)
+    response = client.post('/sites/upload-credentials/')
+    assert response.status_code == 400
+    assert response.json() == {'success': False, 'error': 'No file uploaded'}
+    assert any(record.status_code == 400 for record in caplog.records)
+
+
+@pytest.mark.django_db
+def test_upload_rejects_large_file(client, administrator, caplog):
+    client.force_login(administrator)
+    response = client.post('/sites/upload-credentials/', {
+        'credentials_file': SimpleUploadedFile('credentials.json', b'x' * 65537)
+    })
+    assert response.status_code == 400
+    assert response.json()['success'] is False
+    assert any(record.status_code == 400 for record in caplog.records)
+
+
+@pytest.mark.django_db
+def test_upload_storage_failure_is_generic(client, administrator, tmp_path, settings, caplog):
+    settings.BASE_DIR = tmp_path
+    (tmp_path / 'data').write_text('not a directory')
+    client.force_login(administrator)
+    payload = {'installed': {'client_id': 'client', 'client_secret': 'secret',
+        'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+        'token_uri': 'https://oauth2.googleapis.com/token'}}
+    response = client.post('/sites/upload-credentials/', {
+        'credentials_file': SimpleUploadedFile('credentials.json', json.dumps(payload).encode())
+    })
+    assert response.status_code == 500
+    assert response.json() == {'success': False, 'error': 'Unable to save credentials'}
+    assert any(record.status_code == 500 for record in caplog.records)
+
+
+@pytest.mark.django_db
+def test_clear_missing_token_succeeds(client, administrator, tmp_path, settings):
+    settings.BASE_DIR = tmp_path
+    client.force_login(administrator)
+    response = client.post('/sites/clear-token/')
+    assert response.status_code == 302
+
+
+@pytest.mark.django_db
+def test_clear_token_reports_filesystem_failure(client, administrator, tmp_path, settings):
+    from django.contrib.messages import get_messages
+    settings.BASE_DIR = tmp_path
+    (tmp_path / 'data' / 'token.json').mkdir(parents=True)
+    client.force_login(administrator)
+    response = client.post('/sites/clear-token/')
+    assert response.status_code == 302
+    messages = [str(message) for message in get_messages(response.wsgi_request)]
+    assert len(messages) == 1
+    assert messages[0].startswith('Failed to clear token:')

@@ -18,3 +18,11 @@
 - Django deployment checks pass with zero issues and no silenced checks. Docker smoke test passes on Python 3.13 as a nonroot user; administrator provisioning is explicit.
 - User confirms access primarily from LAN plus Tailscale; TLS/binding remains installer configuration work. User is resolving Raspberry Pi model/OS identification separately.
 - Browser regression uncovered a credential file-selector failure; investigate JavaScript initialization before changing handlers.
+
+- Actual browser test reproduced `Maximum call stack size exceeded`: the upload area's handler triggered the nested input click, which bubbled to the upload area. The handler now ignores clicks originating at the input; browser upload and token clearing pass.
+- HTTPS configuration fails closed: only the literal value 0 disables redirects/cookie protections. Configuration typos stay secure.
+- Provisioning refuses a predictable existing administrator password and supports explicit --reset-password input without logging the secret.
+- Full Python application coverage measured at 95.53 percent before the final provisioning/configuration tests; the coverage gate is 90 percent.
+
+- Final validation: 99 regression tests pass, aggregate Python application coverage 95.60 percent; actual Docker/Chrome workflow passes. Runtime and development audits report no known vulnerabilities. Django deployment checks have zero issues and zero silenced checks.
+- Security fixes are local commits on codex/security-hardening. No production deployment, Pi OS upgrade, or production vault credential creation has occurred. Installer must complete random password generation/vault persistence, explicit reset where required, volume ownership, and trusted TLS endpoint configuration.

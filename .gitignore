@@ -39,7 +39,6 @@ db.sqlite3-journal
 .env.production
 
 # Docker
-.dockerignore
 
 # IDE
 .vscode/

@@ -1,4 +1,6 @@
 from django.shortcuts import render
+from django.http import FileResponse, Http404
+from django.views.decorators.http import require_safe
 from pathlib import Path
 from django.conf import settings
 import random
@@ -25,3 +27,16 @@ def kiosk_view(request):
     }
     
     return render(request, 'display/kiosk.html', context)
+
+
+@require_safe
+def photo_view(request, name):
+    cache = Path(settings.BASE_DIR) / 'data' / 'images'
+    path = cache / name
+    if (cache.is_symlink() or path.is_symlink() or path.parent.resolve() != cache.resolve()
+            or path.suffix.lower() not in ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.tiff']):
+        raise Http404
+    try:
+        return FileResponse(path.open('rb'))
+    except (FileNotFoundError, IsADirectoryError):
+        raise Http404 from None

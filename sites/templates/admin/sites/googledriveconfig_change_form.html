@@ -97,8 +97,10 @@ django.jQuery(document).ready(function($) {
     });
     
     // Click to upload
-    fileUpload.click(function() {
-        fileInput.click();
+    fileUpload.on('click', function(event) {
+        if (event.target !== fileInput[0]) {
+            fileInput[0].click();
+        }
     });
     
     // Drag and drop

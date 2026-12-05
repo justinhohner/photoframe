@@ -1,46 +1,13 @@
 # ABOUTME: Tests download confinement and nonexecutable OAuth token storage.
 # ABOUTME: Uses real filesystem operations and a local HTTP transport.
 import json
-import threading
 from datetime import datetime, timedelta, timezone
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from googleapiclient.errors import HttpError
 
-import httplib2
 import pytest
 from google.oauth2.credentials import Credentials
-from googleapiclient.discovery import build_from_document
-from googleapiclient.discovery_cache import get_static_doc
 
 from sites.services import GoogleDriveService
-
-
-@pytest.fixture
-def drive(tmp_path, settings):
-    settings.BASE_DIR = tmp_path
-    service = GoogleDriveService.__new__(GoogleDriveService)
-    document = json.loads(get_static_doc('drive', 'v3'))
-    payload = b'photo content'
-
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            self.send_response(200)
-            self.send_header('Content-Length', str(len(payload)))
-            self.end_headers()
-            self.wfile.write(payload)
-
-        def log_message(self, format, *args):
-            pass
-
-    server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    document['rootUrl'] = f'http://127.0.0.1:{server.server_port}/'
-    document['servicePath'] = ''
-    service.service = build_from_document(json.dumps(document), http=httplib2.Http(proxy_info=None))
-    yield service, payload
-    server.shutdown()
-    thread.join()
-    server.server_close()
 
 
 @pytest.mark.parametrize('filename', ['../token.pickle', '../outside.jpg', 'absolute', 'nested/photo.jpg'])
@@ -104,3 +71,70 @@ def test_pickle_token_is_never_loaded(tmp_path, settings):
     (data / 'token.pickle').write_bytes(b'not a trusted pickle')
     with pytest.raises(ValueError, match='Credentials file not found'):
         GoogleDriveService()
+
+
+def test_service_loads_json_token_without_network(tmp_path, settings):
+    from sites.credentials import save_token
+    settings.BASE_DIR = tmp_path
+    token = Credentials(token='access', refresh_token='refresh', client_id='client',
+        client_secret='secret', token_uri='https://oauth2.googleapis.com/token',
+        expiry=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=1))
+    save_token(tmp_path / 'data' / 'token.json', token)
+    service = GoogleDriveService()
+    assert service.service is not None
+
+
+def test_service_rejects_invalid_client_configuration(tmp_path, settings):
+    settings.BASE_DIR = tmp_path
+    path = tmp_path / 'credentials.json'
+    path.write_text('{}')
+    with pytest.raises(ValueError, match='installed-application OAuth client'):
+        GoogleDriveService(str(path))
+
+
+@pytest.mark.parametrize('field', ['auth_uri', 'token_uri'])
+def test_client_configuration_rejects_untrusted_endpoint(field):
+    from sites.credentials import validate_client_config
+    config = {'installed': {'client_id': 'client', 'client_secret': 'secret',
+        'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+        'token_uri': 'https://oauth2.googleapis.com/token'}}
+    config['installed'][field] = 'https://untrusted.invalid/'
+    with pytest.raises(ValueError, match='endpoint'):
+        validate_client_config(config)
+
+
+def test_private_file_does_not_follow_existing_symlink(tmp_path):
+    from sites.credentials import save_private_file
+    private = tmp_path / 'private'
+    private.write_bytes(b'private')
+    destination = tmp_path / 'credentials.json'
+    destination.symlink_to(private)
+    save_private_file(destination, b'credentials')
+    assert destination.read_bytes() == b'credentials'
+    assert private.read_bytes() == b'private'
+    assert not destination.is_symlink()
+
+
+def test_list_folders_uses_root_and_selected_folder(drive):
+    service, _ = drive
+    assert service.list_folders() == [{'id': 'nested', 'name': 'Nested'}]
+    assert service.list_folders('nested') == []
+
+
+def test_list_images_includes_nested_folders(drive):
+    service, _ = drive
+    images = service.list_images('root', include_subfolders=True)
+    assert [image['id'] for image in images] == ['root-photo', 'nested-photo']
+    assert [image['id'] for image in service.list_images('root')] == ['root-photo']
+
+
+def test_download_failure_preserves_cached_file(drive, tmp_path):
+    service, _ = drive
+    path = tmp_path / 'data' / 'images' / 'photo.jpg'
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b'complete photo')
+    with pytest.raises(HttpError) as error:
+        service.download_file('missing', path)
+    assert error.value.resp.status == 404
+    assert path.read_bytes() == b'complete photo'
+    assert list(path.parent.iterdir()) == [path]

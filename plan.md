@@ -1,6 +1,6 @@
 ## Background
 
-This Python Django 4.0 project to display and manage access to images. Access to various sites and the images hosted on those sites is be managed through a web interface. Images are displayed in a kiosk like mode that selects images based on user preferences for a user specified duration.
+This Python Django 5.2 project to display and manage access to images. Access to various sites and the images hosted on those sites is be managed through a web interface. Images are displayed in a kiosk like mode that selects images based on user preferences for a user specified duration.
 
 ## Goals
 - [x] Create admin interface to connect to various sites, specifically google drive
@@ -20,7 +20,37 @@ This Python Django 4.0 project to display and manage access to images. Access to
 - [x] Review repository and create issues #1–#10.
 - [x] #1 Write failing access-control/CSRF tests, restrict management endpoints, verify.
 - [x] #2 Write failing path/token tests, confine downloads and replace pickle, verify.
-- [ ] #3 Test and harden settings, startup, and administrator provisioning.
+- [x] #3 Test and harden settings, startup, and administrator provisioning.
 - [x] #4 Upgrade supported dependencies, audit, and verify regressions.
-- [ ] Run coverage and deployment checks; review and commit changes.
+- [x] Run coverage and deployment checks; review and commit changes.
 - Deferred: Ansible (#9), performance (#10), maintainability follow-ups (#5–#8).
+
+## Security deployment contract
+
+- Install runtime dependencies from `requirements.txt` with `python -m pip install --require-hashes -r requirements.txt`. The Ansible installer must consume this reviewed lockfile; dependency updates require regenerating and auditing it.
+- Dependency input files are `requirements.in` and `requirements-dev.in`. Refresh locks with `uv pip compile requirements.in --python-version 3.11 --upgrade --generate-hashes --output-file requirements.txt` and the corresponding development command.
+- Required configuration: a randomly generated `SECRET_KEY` and explicit comma-separated `ALLOWED_HOSTS`. `DEBUG` defaults off. HTTPS redirects, secure cookies, and HSTS default on; only `PHOTOFRAME_HTTPS=0` disables them for explicit local HTTP use.
+- Compose publishes port 8001 on loopback. LAN and Tailscale access must use the installer's selected TLS endpoint. No proxy headers are trusted by the application by default.
+- Startup runs migrations and collects admin static assets, then starts Gunicorn as UID 10001. Persistent `/app/data` must be writable by that service user. Existing volume ownership needs verification during installation.
+- Provision the administrator after migrations using `python manage.py provision_admin`, supplying the generated password through standard input. The command preserves an existing administrator password; `--reset-password` explicitly replaces it. Installation must not silently retain `admin123`.
+- The installer must generate a cryptographically random administrator password at installation and save it in personal account `my.1password.com`, Private vault, item title `photoframe admin`. Pass the password through standard input and suppress secret output. Reuse the saved password on repeat installation; do not create a vault entry for an uninstalled instance. Fail installation if vault persistence fails.
+- Google authentication uses the standalone `authenticate.py` script and private `data/token.json` storage. Pickle tokens are never loaded; authenticate again to obtain JSON credentials. Back up the database and protect OAuth credentials before deployment.
+- Hardware and OS identification are being handled by Justin. Check the installed OS, architecture, and supported upgrade path before an installer changes OS releases.
+
+## Validation commands
+
+- Development setup: `uv venv .venv` then `uv pip sync --python .venv/bin/python requirements-dev.txt`.
+- Regression and coverage gate: `.venv/bin/python -m pytest -q` (minimum 90 percent Python coverage).
+- Targeted TDD runs: add `--no-cov` when running an individual regression test.
+- Actual Docker and Chrome workflow: `.venv/bin/python -m pytest tests/test_container.py -m container --no-cov -q`. This checks nonroot startup, admin login, CSRF-protected uploads, and token clearing. Requires Docker and installed Google Chrome.
+- Dependency audit: `.venv/bin/pip-audit -r requirements-dev.txt --require-hashes --disable-pip`.
+- Deployment checks: `python manage.py check --deploy --fail-level WARNING` with the intended production environment.
+- Google service unit tests isolate OAuth setup and use a local HTTP fixture. The Docker/browser test uses the actual application and database. Live Google consent and token refresh require a real OAuth account and are not exercised automatically.
+
+## Security validation results
+
+- 99 regression tests pass; full Python application coverage is 95.60 percent.
+- Actual Docker/Chrome workflow passes, including nonroot Python 3.13 startup, static assets, newly synchronized photos, administrator provisioning/login, credential selection/upload with CSRF, and token clearing.
+- Runtime and development lockfile audits report no known vulnerabilities; installed dependencies are consistent.
+- Django deployment checks report zero issues and zero silenced checks; shell syntax and Git diff checks pass.
+- Security changes are committed on `codex/security-hardening`; no application deployment or production vault password creation has occurred.
