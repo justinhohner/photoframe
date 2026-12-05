@@ -54,6 +54,8 @@
     - {path: /var/lib/photoframe, owner: photoframe, mode: '0700'}
     - {path: /var/lib/photoframe/images, owner: photoframe, mode: '0700'}
     - {path: /var/lib/photoframe/backups, owner: photoframe, mode: '0700'}
+    - {path: /var/lib/photoframe/.ansible, owner: photoframe, mode: '0700'}
+    - {path: /var/lib/photoframe/.ansible/tmp, owner: photoframe, mode: '0700'}
     - {path: /var/cache/photoframe, owner: photoframe, mode: '0700'}
     - {path: /var/cache/photoframe/static, owner: photoframe, mode: '0700'}
 
@@ -103,6 +105,14 @@
       delegate_to: localhost
       become: false
       changed_when: false
+
+- name: Install the private management command launcher
+  ansible.builtin.copy:
+    src: '{{ playbook_dir }}/../installation/management.py'
+    dest: '{{ photoframe_release }}/management.py'
+    owner: root
+    group: root
+    mode: '0644'
 
 - name: Copy package installer lock
   ansible.builtin.copy:
@@ -220,18 +230,20 @@
 
 - name: Validate production configuration
   ansible.builtin.command:
-    argv: ["{{ photoframe_release }}/venv/bin/python", manage.py, check, --deploy, --fail-level, WARNING]
+    argv: ["{{ photoframe_release }}/venv/bin/python", management.py, check, --deploy, --fail-level, WARNING]
     chdir: "{{ photoframe_release }}"
-  environment: "{{ photoframe_environment }}"
+    stdin: "{{ {'environment': photoframe_environment} | to_json }}"
+    stdin_add_newline: false
   become_user: photoframe
   changed_when: false
   no_log: true
 
 - name: Apply database migrations
   ansible.builtin.command:
-    argv: ["{{ photoframe_release }}/venv/bin/python", manage.py, migrate, --noinput]
+    argv: ["{{ photoframe_release }}/venv/bin/python", management.py, migrate, --noinput]
     chdir: "{{ photoframe_release }}"
-  environment: "{{ photoframe_environment }}"
+    stdin: "{{ {'environment': photoframe_environment} | to_json }}"
+    stdin_add_newline: false
   become_user: photoframe
   register: photoframe_migrations
   changed_when: "'Applying ' in photoframe_migrations.stdout"
@@ -246,9 +258,10 @@
 
 - name: Collect application static assets
   ansible.builtin.command:
-    argv: ["{{ photoframe_release }}/venv/bin/python", manage.py, collectstatic, --noinput]
+    argv: ["{{ photoframe_release }}/venv/bin/python", management.py, collectstatic, --noinput]
     chdir: "{{ photoframe_release }}"
-  environment: "{{ photoframe_environment }}"
+    stdin: "{{ {'environment': photoframe_environment} | to_json }}"
+    stdin_add_newline: false
   become_user: photoframe
   register: photoframe_static
   changed_when: "'0 static files copied' not in photoframe_static.stdout"
@@ -256,11 +269,10 @@
 
 - name: Provision administrator using secret standard input
   ansible.builtin.command:
-    argv: ["{{ photoframe_release }}/venv/bin/python", manage.py, provision_admin, --reset-password]
+    argv: ["{{ photoframe_release }}/venv/bin/python", management.py, provision_admin, --reset-password]
     chdir: "{{ photoframe_release }}"
-    stdin: "{{ photoframe_credentials.password }}"
+    stdin: "{{ {'environment': photoframe_environment, 'password': photoframe_credentials.password} | to_json }}"
     stdin_add_newline: false
-  environment: "{{ photoframe_environment }}"
   become_user: photoframe
   register: photoframe_admin
   changed_when: "'Administrator provisioned' in photoframe_admin.stdout"

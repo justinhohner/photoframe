@@ -46,7 +46,6 @@ def wheel_lock(records, directory, supported_tags=None):
     return '\n'.join(lines) + '\n'
 
 
-
 def verify_payload(original, prepared):
     payloads = []
     headers = []
@@ -110,7 +109,6 @@ def main():
     args = parser.parse_args()
     records = json.loads(Path(args.manifest).read_text())
     print(prepare_wheels(records, args.originals, args.directory, args.platform), end='')
-
 
 
 if __name__ == '__main__':

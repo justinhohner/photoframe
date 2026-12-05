@@ -48,7 +48,7 @@ The generated certificate includes the device hostname, `.local` alias, localhos
 
 The public certificate is fetched to `ansible/certificates/piframe.crt`. Import and trust it on client devices before entering administrator credentials. The private key stays on the Pi. Changes to certificate names or renewal produce a certificate that clients may need to trust again.
 
-Administrator credentials are in the selected personal 1Password item. The Django secret is a separate concealed field. The vault entry is created during installation, after application dependencies and database setup succeed.
+Administrator credentials are in the selected personal 1Password item. The Django secret is a separate concealed field. Installation management commands receive configuration and the password through standard input, so secret values are not embedded in shell command arguments or sudo audit messages. The vault entry is created during installation, after application dependencies and database setup succeed.
 
 ## Persistent state and updates
 
@@ -60,6 +60,13 @@ Administrator credentials are in the selected personal 1Password item. The Djang
 - Collected assets: `/var/cache/photoframe/static`.
 
 Repeat installation reuses the administrator password and Django secret. Matching password hashes are preserved. An existing predictable administrator password is replaced using explicit installation provisioning. Existing configuration without the corresponding vault item stops rather than generating replacement secrets.
+
+If a signing key has been exposed, rotate it explicitly in the selected vault, then immediately rerun the installer. Rotation preserves the administrator password and other item fields, verifies readback, and invalidates existing web sessions when applied:
+
+```sh
+.venv/bin/python -m installation.vault rotate-key --account my.1password.com --vault Private --title 'photoframe admin' --host piframe --url https://192.168.1.52/admin/
+.venv/bin/ansible-playbook -i ansible/inventory.yml ansible/install.yml
+```
 
 A consistent SQLite backup is created under `/var/lib/photoframe/backups/<commit>.sqlite3` before migrating to a different release. Photos and OAuth files stay in place. Back up those files separately. Database restoration requires stopping the service and selecting the matching application/schema version; release selection alone is not a database rollback.
 

@@ -96,3 +96,10 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - [x] Replace compiler deployment with controller preparation, strict wheel transfer/install hashes, normal pip consistency checks, and existing native readiness checks.
 - [ ] Complete regression/coverage/audits, real Pi apply, verified HTTPS administrator login, and same-revision repeat apply.
 - Photo display remains a separate future playbook. Application services and generated personal-vault credentials remain the current objective.
+
+### Installation signing-key transport — issue #22
+
+- Initial prebuilt installation succeeded: native extensions and pip consistency checks passed, personal vault persistence/readback succeeded, HTTPS service responded, and real administrator login passed.
+- Confirmed Ansible environment prefixes expose SECRET_KEY in process arguments and sudo audit messages. Tracked in GitHub issue #22.
+- [x] Write/run failing configuration-transport and private automation directory tests; implement stdin-based management launcher and private directories; verify green with actual Django execution and child argument inspection.
+- [ ] Test explicit vault signing-key rotation/readback while preserving administrator credentials and custom fields; rotate the exposed initial key, apply the hardening, verify the current key is absent from setup logs, and repeat the installer to prove idempotency.

@@ -92,3 +92,23 @@ def test_dependency_readiness_loads_native_extensions():
     result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stderr == ''
+
+
+def test_application_automation_directories_are_private():
+    tasks = yaml.safe_load((ROOT / 'ansible/tasks/application.yml').read_text())
+    directories = next(task for task in tasks if task['name'] == 'Create application directories')['loop']
+    for path in ['/var/lib/photoframe/.ansible', '/var/lib/photoframe/.ansible/tmp']:
+        entry = next((entry for entry in directories if entry['path'] == path), None)
+        assert entry == {'path': path, 'owner': 'photoframe', 'mode': '0700'}
+
+
+def test_management_commands_pass_configuration_only_through_standard_input():
+    tasks = yaml.safe_load((ROOT / 'ansible/tasks/application.yml').read_text())
+    names = ['Validate production configuration', 'Apply database migrations', 'Collect application static assets',
+        'Provision administrator using secret standard input']
+    for task in tasks:
+        if task['name'] in names:
+            assert 'photoframe_environment' not in str(task.get('environment', {}))
+            assert 'photoframe_environment' in task['ansible.builtin.command']['stdin']
+            assert task['ansible.builtin.command']['argv'][1] == 'management.py'
+            assert task['no_log'] is True
