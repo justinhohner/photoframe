@@ -42,3 +42,26 @@ def test_ci_runs_real_tests_audits_and_integration():
     assert jobs['required']['if'] == '${{ always() }}'
     for name in ['TESTS', 'AUDIT', 'INTEGRATION']:
         assert 'test "$' + name + '" = success' in commands['required']
+
+
+def test_local_build_has_no_deployment_credentials_and_packages_committed_sources():
+    configuration = yaml.load((ROOT / '.github/workflows/build.yml').read_text(), Loader=yaml.BaseLoader)
+    assert 'push' in configuration['on']
+    assert 'pull_request_target' not in configuration['on']
+    assert configuration['permissions'] == {'contents': 'read'}
+    job = configuration['jobs']['build']
+    assert job['runs-on'] == ['self-hosted', 'Linux', 'X64', 'photoframe-build']
+    assert 'environment' not in job
+    assert 'secrets.' not in str(job)
+    commands = '\n'.join(step.get('run', '') for step in job['steps'])
+    assert 'python -m pytest -q --cov-fail-under=90' in commands
+    assert 'git archive --format=tar' in commands
+    assert 'sha256sum' in commands
+    for step in job['steps']:
+        if 'uses' in step:
+            assert re.fullmatch(r'actions/[a-z-]+@[0-9a-f]{40}', step['uses'])
+
+
+def test_workflow_linter_knows_the_registered_runner_label():
+    configuration = yaml.safe_load((ROOT / '.github/actionlint.yaml').read_text())
+    assert configuration['self-hosted-runner']['labels'] == ['photoframe-build']

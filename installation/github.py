@@ -1,5 +1,6 @@
 # ABOUTME: Authenticates the host controller and registers single-job GitHub runners.
 # ABOUTME: Keeps App credentials outside guest VMs and sanitizes API failures.
+import argparse
 import base64
 import json
 from pathlib import Path
@@ -63,3 +64,26 @@ class GitHubApp:
 
     def remove_runner(self, runner_id):
         self.request('DELETE', '/repos/' + self.repository + '/actions/runners/' + str(runner_id), missing_ok=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--config', required=True)
+    parser.add_argument('operation', choices=['register', 'remove'])
+    parser.add_argument('value')
+    args = parser.parse_args()
+    try:
+        configuration = json.loads(Path(args.config).read_text())
+        app = GitHubApp(**configuration)
+        if args.operation == 'register':
+            print(json.dumps(app.register_runner(args.value)))
+        else:
+            app.remove_runner(int(args.value))
+    except RuntimeError as error:
+        parser.exit(1, str(error) + '\n')
+    except (OSError, ValueError, TypeError, KeyError, subprocess.CalledProcessError):
+        parser.exit(1, 'Runner configuration or signing failed\n')
+
+
+if __name__ == '__main__':
+    main()

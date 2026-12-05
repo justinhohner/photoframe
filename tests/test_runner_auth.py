@@ -94,3 +94,57 @@ def test_github_errors_do_not_include_response_credentials(app_key, github_endpo
     with pytest.raises(RuntimeError, match='GitHub request failed with HTTP 403') as error:
         app.remove_runner(999)
     assert 'private credential details' not in str(error.value)
+
+
+def test_runner_cli_writes_registration_to_captured_output(app_key, github_endpoint, tmp_path, monkeypatch, capsys):
+    import sys
+    from installation.github import main
+    configuration = tmp_path / 'app.json'
+    configuration.write_text(json.dumps({'app_id': '123', 'installation_id': '456',
+        'repository': 'justinhohner/photoframe', 'private_key': str(app_key[1]), 'endpoint': github_endpoint[0]}))
+    monkeypatch.setattr(sys, 'argv', ['github', '--config', str(configuration), 'register', 'photoframe-test'])
+    main()
+    output = capsys.readouterr()
+    assert json.loads(output.out)['runner']['id'] == 789
+    assert output.err == ''
+    monkeypatch.setattr(sys, 'argv', ['github', '--config', str(configuration), 'remove', '789'])
+    main()
+    assert capsys.readouterr().out == ''
+
+
+def test_runner_cli_reports_sanitized_failure(app_key, github_endpoint, tmp_path, monkeypatch, capsys):
+    import sys
+    from installation.github import main
+    configuration = tmp_path / 'app.json'
+    configuration.write_text(json.dumps({'app_id': '123', 'installation_id': '456',
+        'repository': 'justinhohner/photoframe', 'private_key': str(app_key[1]), 'endpoint': github_endpoint[0]}))
+    monkeypatch.setattr(sys, 'argv', ['github', '--config', str(configuration), 'remove', '999'])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 1
+    output = capsys.readouterr()
+    assert output.out == ''
+    assert output.err == 'GitHub request failed with HTTP 403\n'
+
+
+def test_network_failure_is_sanitized(app_key):
+    import socket
+    from installation.github import GitHubApp
+    with socket.socket() as reserved:
+        reserved.bind(('127.0.0.1', 0))
+        endpoint = 'http://127.0.0.1:' + str(reserved.getsockname()[1])
+        app = GitHubApp('123', '456', 'justinhohner/photoframe', app_key[1], endpoint)
+        with pytest.raises(RuntimeError, match='^GitHub network request failed$'):
+            app.request('GET', '/', token='fixture-token')
+
+
+def test_missing_cli_configuration_is_sanitized(tmp_path, monkeypatch, capsys):
+    import sys
+    from installation.github import main
+    monkeypatch.setattr(sys, 'argv', ['github', '--config', str(tmp_path / 'absent.json'), 'register', 'frame'])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 1
+    output = capsys.readouterr()
+    assert output.out == ''
+    assert output.err == 'Runner configuration or signing failed\n'

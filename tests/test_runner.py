@@ -75,3 +75,48 @@ def test_guest_runner_stops_after_one_job_as_nonroot():
     assert '--jitconfig' in service
     assert 'ExecStopPost=+/usr/bin/systemctl poweroff' in service
     assert 'Restart=always' not in service
+
+
+def test_host_cycle_uses_disposable_overlays_and_no_guest_host_mounts():
+    import subprocess
+    script = ROOT / 'ansible/files/runner-cycle.sh'
+    source = script.read_text()
+    result = subprocess.run(['bash', '-n', str(script)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == ''
+    assert 'qemu-img create -f qcow2 -F qcow2 -b "$BASE_IMAGE"' in source
+    assert 'register "$domain" >"$instance/registration.json"' in source
+    assert '--serial=pty' in source
+    assert '--console=pty,target_type=serial' in source
+    assert '--filesystem' not in source
+    assert 'app.pem' not in source
+    assert 'definitions=$(virsh list --all --name)' in source
+    assert 'virsh destroy "$domain"' in source
+    assert 'remove "$runner_id"' in source
+
+
+def test_controller_cache_stays_inside_its_writable_state_directory():
+    service = (ROOT / 'ansible/templates/runner-controller.service.j2').read_text()
+    assert 'ProtectSystem=strict' in service
+    assert 'Environment=XDG_CACHE_HOME=/var/lib/photoframe-runner/cache' in service
+
+
+def test_guest_configuration_is_generated_without_standard_input(tmp_path):
+    import json
+    import subprocess
+    registration = tmp_path / 'registration.json'
+    registration.write_text(json.dumps({'encoded_jit_config': 'single-job-configuration'}))
+    service = tmp_path / 'guest.service'
+    service.write_text('[Service]\nUser=photoframe-build\n')
+    source = (ROOT / 'ansible/files/runner-cycle.sh').read_text()
+    assert 'jq --null-input --slurpfile registration' in source
+    result = subprocess.run(['jq', '--null-input', '--slurpfile', 'registration', str(registration),
+        '--rawfile', 'service', str(service), '--from-file', str(ROOT / 'ansible/files/runner-guest.jq')],
+        stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    assert result.stderr == ''
+    configuration = json.loads(result.stdout)
+    assert configuration['write_files'][0]['content'] == 'single-job-configuration'
+    assert configuration['write_files'][0]['owner'] == 'photoframe-build:photoframe-build'
+    assert configuration['write_files'][1]['content'] == service.read_text()
+    assert configuration['runcmd'][-1] == ['systemctl', 'start', 'photoframe-build']
