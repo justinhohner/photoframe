@@ -114,3 +114,16 @@ def test_native_install_retries_until_verified_success():
     application = yaml.safe_load((root / 'ansible/tasks/application.yml').read_text())
     names = [task['name'] for task in application]
     assert names.index('Record verified native installation') > names.index('Check installed dependency consistency')
+
+
+def test_builder_remote_temporary_directories_are_private():
+    import yaml
+    root = Path(__file__).resolve().parent.parent
+    tasks = yaml.safe_load((root / 'ansible/tasks/sources.yml').read_text())
+    directories = {}
+    for task in tasks:
+        if task.get('ansible.builtin.file', {}).get('mode') == '0700':
+            for path in task.get('loop', []):
+                directories[path] = task['ansible.builtin.file']
+    for path in ['/var/cache/photoframe-build/.ansible', '/var/cache/photoframe-build/.ansible/tmp']:
+        assert directories[path]['owner'] == 'photoframe-build'

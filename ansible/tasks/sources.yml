@@ -21,6 +21,17 @@
     group: photoframe-build
     mode: '0700'
 
+- name: Create private build automation directories
+  ansible.builtin.file:
+    path: '{{ item }}'
+    state: directory
+    owner: photoframe-build
+    group: photoframe-build
+    mode: '0700'
+  loop:
+    - /var/cache/photoframe-build/.ansible
+    - /var/cache/photoframe-build/.ansible/tmp
+
 - name: Create protected build tooling directory
   ansible.builtin.file:
     path: /opt/photoframe/build-tools

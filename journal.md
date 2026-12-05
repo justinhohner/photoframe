@@ -59,3 +59,5 @@
 Justin selected building application native dependencies from source; do not retag Piwheels artifacts. Source hashes verified against runtime lock. Pi Rust 1.85 meets cryptography minimum; Maturin frontend uses genuine official ARMv6 wheel. No production credentials created at the failed apply.
 
 Source-build installer committed as 271e620. Regression gate: 162 passed, 96.34% aggregate, source helper98%. Both dependency audits clean. Pi compiler installation completed; first source build apply uses app revision56da213 to reuse the staged environment. Follow through with verified HTTPS login and same-revision repeat apply.
+
+First source-build apply exposed an Ansible warning for a missing builder remote_tmp directory. Added explicit builder-owned 0700 .ansible and .ansible/tmp directories after a failing regression. Source and artifact checks:17 passed. Build frontend installation is running on the Pi.
