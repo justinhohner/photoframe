@@ -1,6 +1,7 @@
 # ABOUTME: Generates installation credentials and persists them in a selected 1Password vault.
 # ABOUTME: Reuses matching credentials and keeps secret values out of command arguments.
 import argparse
+import copy
 import json
 import re
 import secrets
@@ -105,16 +106,32 @@ class Vault:
             raise ValueError('Unable to verify persisted installation credentials')
         return {'changed': True, 'item_id': saved['id']}
 
+    def rotate_key(self, host, url):
+        previous = self.load()
+        if previous is None:
+            raise ValueError('Installation vault item is absent; signing key cannot be rotated')
+        expected = dict(credentials(previous, host, url), secret_key=secrets.token_urlsafe(64))
+        updated = copy.deepcopy(previous)
+        field = next(field for field in updated['fields'] if field.get('label') == 'Django secret key')
+        field['value'] = expected['secret_key']
+        self.request(['item', 'edit', previous['id'], '--vault', self.vault], updated)
+        verified = self.request(['item', 'get', previous['id'], '--vault', self.vault])
+        if credentials(verified, host, url) != expected:
+            raise ValueError('Unable to verify rotated signing key')
+        return {'changed': True, 'item_id': previous['id']}
+
 
 def main():
     parser = argparse.ArgumentParser(description='Handle installation credentials through 1Password')
-    parser.add_argument('operation', choices=['inspect', 'prepare', 'save'])
+    parser.add_argument('operation', choices=['inspect', 'prepare', 'save', 'rotate-key'])
     for name in ['account', 'vault', 'title', 'host', 'url']:
         parser.add_argument('--' + name, required=True)
     args = parser.parse_args()
     vault = Vault(args.account, args.vault, args.title)
     try:
-        if args.operation == 'save':
+        if args.operation == 'rotate-key':
+            result = vault.rotate_key(args.host, args.url)
+        elif args.operation == 'save':
             result = vault.save(validate_credentials(json.load(sys.stdin), args.host, args.url))
         else:
             item = vault.load()

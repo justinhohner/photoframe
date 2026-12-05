@@ -191,6 +191,13 @@ def vault_records(monkeypatch):
                 next(field for field in item['fields'] if field.get('purpose') == 'PASSWORD')['value'] += 'changed'
             records['items'].append(item)
             return copy.deepcopy(item)
+        if arguments[:2] == ['item', 'edit']:
+            item = copy.deepcopy(payload)
+            if records['tamper']:
+                next(field for field in item['fields'] if field.get('label') == 'Django secret key')['value'] += 'changed'
+            index = next(index for index, stored in enumerate(records['items']) if stored['id'] == arguments[2])
+            records['items'][index] = item
+            return copy.deepcopy(item)
         if arguments[:2] == ['item', 'get']:
             return copy.deepcopy(next(item for item in records['items'] if item['id'] == arguments[2]))
         raise AssertionError('Unexpected vault operation')
@@ -294,3 +301,54 @@ def test_vault_payload_has_readable_field_labels():
     values = credentials(None, 'piframe', 'https://192.168.1.52/admin/')
     labels = {field['label'] for field in item_payload(values, 'photoframe admin')['fields']}
     assert labels == {'username', 'password', 'Django secret key', 'Photo frame host'}
+
+
+def test_signing_key_rotation_preserves_login_and_custom_fields(vault_records):
+    from installation.vault import Vault, credentials
+    values = credentials(None, 'piframe', 'https://192.168.1.52/admin/')
+    vault = Vault('my.1password.com', 'Private', 'photoframe admin')
+    vault.save(values)
+    item = vault_records['items'][0]
+    item['fields'].append({'id': 'note', 'label': 'Installation note', 'type': 'STRING', 'value': 'keep'})
+    previous = copy.deepcopy(item)
+    assert vault.rotate_key(values['host'], values['url']) == {'changed': True, 'item_id': item['id']}
+    rotated = credentials(vault_records['items'][0], values['host'], values['url'])
+    assert rotated['secret_key'] != values['secret_key']
+    assert dict(rotated, secret_key=values['secret_key']) == values
+    for before, after in zip(previous['fields'], vault_records['items'][0]['fields'], strict=True):
+        if before['label'] != 'Django secret key':
+            assert before == after
+
+
+def test_signing_key_rotation_requires_existing_credentials(vault_records):
+    from installation.vault import Vault
+    with pytest.raises(ValueError, match='absent'):
+        Vault('my.1password.com', 'Private', 'photoframe admin').rotate_key('piframe', 'https://192.168.1.52/admin/')
+    assert vault_records['items'] == []
+
+
+def test_signing_key_rotation_verifies_readback(vault_records):
+    from installation.vault import Vault, credentials
+    values = credentials(None, 'piframe', 'https://192.168.1.52/admin/')
+    vault = Vault('my.1password.com', 'Private', 'photoframe admin')
+    vault.save(values)
+    vault_records['tamper'] = True
+    with pytest.raises(ValueError, match='verify rotated'):
+        vault.rotate_key(values['host'], values['url'])
+
+
+def test_signing_key_rotation_command_does_not_print_credentials(vault_records, monkeypatch, capsys):
+    import json
+    import sys
+    from installation.vault import Vault, credentials, main
+    values = credentials(None, 'piframe', 'https://192.168.1.52/admin/')
+    Vault('my.1password.com', 'Private', 'photoframe admin').save(values)
+    monkeypatch.setattr(sys, 'argv', ['vault.py', 'rotate-key', '--account', 'my.1password.com',
+        '--vault', 'Private', '--title', 'photoframe admin', '--host', 'piframe', '--url', values['url']])
+    assert main() == 0
+    output = capsys.readouterr()
+    assert json.loads(output.out) == {'changed': True, 'item_id': 'installation'}
+    assert output.err == ''
+    rotated = credentials(vault_records['items'][0], values['host'], values['url'])
+    for value in [values['password'], values['secret_key'], rotated['secret_key']]:
+        assert value not in output.out

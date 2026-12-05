@@ -73,7 +73,7 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Actual Docker/Chrome workflow passes, including nonroot Python 3.13 startup, static assets, newly synchronized photos, administrator provisioning/login, credential selection/upload with CSRF, and token clearing.
 - Runtime and development lockfile audits report no known vulnerabilities; installed dependencies are consistent.
 - Django deployment checks report zero issues and zero silenced checks; shell syntax and Git diff checks pass.
-- Security changes are committed on `codex/security-hardening`; no application deployment or production vault password creation has occurred.
+- Security hardening is committed; native application deployment and personal-vault provisioning are verified in the installer results below.
 
 ## Ansible installer — issue #9
 
@@ -83,7 +83,7 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - [x] Implement supported-platform detection and dependency installation with reviewed lockfiles.
 - [x] Write and run failing tests for installation-time password generation, vault persistence, and repeat installation.
 - [x] Implement application service, protected configuration, HTTPS, migrations, and administrator provisioning.
-- [ ] Test Ansible syntax, actual installation behavior, repeat installation, and secret handling. Local syntax, native HTTPS integration, backup policy, credential reuse, and secret handling pass; full device apply and repeat apply await deployment.
+- [x] Test Ansible syntax, actual installation behavior, repeat installation, and secret handling. Real HTTPS administrator login and signing-key privacy pass; same-revision repeat apply reports zero changes and failures.
 - [x] Document usage and verification, then review and commit scoped changes.
 - Architecture approved by Justin: native virtualenv/systemd plus Nginx HTTPS; generated device certificate; controller-side 1Password; display setup deferred to a separate playbook. Target justin@192.168.1.52 runs Raspbian 13 Trixie and Python 3.13.5.
 
@@ -93,10 +93,10 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Initial ARMv6 wheel download/hash verification succeeded, but three Piwheels artifacts had filename/internal platform tag mismatches and failed pip consistency checks. Justin selected source builds of CFFI, Pillow, and cryptography instead of metadata normalization.
 - Native HTTPS integration uses real Nginx, Gunicorn, TLS, SQLite, Unix permissions, and systemd unit validation. Browser integration uses the actual app and database. Both pass.
 - Python regression coverage includes installation helpers. Controller/runtime/installer dependency audits report no known vulnerabilities.
-- 1Password payload uses official built-in field purposes and human-readable custom labels; server-assigned field IDs are supported by the current protocol. No production vault item has been created.
+- 1Password payload uses official built-in field purposes and human-readable custom labels; server-assigned field IDs are supported by the current protocol. Production credentials are saved and verified in the personal Private vault as photoframe admin.
 - Reviewable entry points: `ansible/install.yml`, `ansible/README.md`, and `installation/vault.py`. Applying the playbook updates supported OS packages, installs services, creates credentials, and publishes LAN HTTPS.
 
-### Source dependency builds — Agent Scratch Space
+### Source dependency builds — superseded by Justin’s prebuilt decision
 
 - Justin selected source compilation instead of wheel metadata normalization.
 - Initial apply stopped at pip consistency checking, before credentials or activation.
@@ -120,7 +120,7 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - [x] Add failing tests for deterministic compatibility correction, original hash validation, and unchanged package payloads; implement and verify green.
 - [x] Verify the helper against all three real hash-pinned Piwheels artifacts; every package/binary payload byte is preserved.
 - [x] Replace compiler deployment with controller preparation, strict wheel transfer/install hashes, normal pip consistency checks, and existing native readiness checks.
-- [ ] Complete regression/coverage/audits, real Pi apply, verified HTTPS administrator login, and same-revision repeat apply.
+- [x] Complete regression/coverage/audits, real Pi apply, verified HTTPS administrator login, and same-revision repeat apply.
 - Photo display remains a separate future playbook. Application services and generated personal-vault credentials remain the current objective.
 
 ### Automatic deployment — Agent Scratch Space
@@ -151,3 +151,21 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - [ ] Capture reproducible fixture manifest, idle/server/decoding measurements, cold/warm distributions and limitations.
 - [ ] Publish baseline in #19/#10; agree resource targets before affected optimization.
 - [ ] Implement #11–#18 in documented dependency order, tests red before each change; preserve unfinished #20 deployment work.
+### Installation signing-key transport — issue #22
+
+- Initial prebuilt installation succeeded: native extensions and pip consistency checks passed, personal vault persistence/readback succeeded, HTTPS service responded, and real administrator login passed.
+- Confirmed Ansible environment prefixes expose SECRET_KEY in process arguments and sudo audit messages. Tracked in GitHub issue #22.
+- [x] Write/run failing configuration-transport and private automation directory tests; implement stdin-based management launcher and private directories; verify green with actual Django execution and child argument inspection.
+- [x] Test explicit vault signing-key rotation/readback while preserving administrator credentials and custom fields; rotate the exposed initial key, apply the hardening, verify the current key is absent from setup logs, and repeat the installer to prove idempotency.
+
+### Verified installer result — 2026-12-05
+
+- Application: https://192.168.1.52/admin/ ; native systemd/Gunicorn/Nginx HTTPS services active on Raspberry Pi Zero W Rev 1.1, Raspbian13, Python3.13.5.
+- Credentials: personal account, Private vault, photoframe admin. Administrator password was generated during installation, persisted/read back, and preserved through signing-key rotation and repeat application.
+- Runtime application revision:4aa1e4106269cfdac6543d668c55b7c61bd5c863. Installer hardening:0315662; real-device privacy test:c0dc4a3.
+- Regression gate:177 passed,96.48 percent aggregate coverage. Installation helpers:94–98 percent coverage. Controller and development lock audits found no known vulnerabilities.
+- Real device checks:2 passed (HTTPS admin login/static assets and vault/configuration/private-file/sudo-log/public-systemd-property privacy).
+- Hardened apply:ok71 changed5 failed0. Final same-revision repeat:ok70 changed0 failed0 skipped3. No reboot requested; no compilation occurs in the active installer.
+- Public certificate:ansible/certificates/piframe.crt (ignored generated artifact). Client devices must trust this certificate. The HTTPS private key remains on the Pi.
+- Signing-key exposure fixed in issue22. The initial signing key was invalidated by verified rotation; the current key is absent from sudo setup logs/public unit properties. Audit logs were preserved.
+- Display configuration remains a separate future playbook. Performance work remains deferred.
