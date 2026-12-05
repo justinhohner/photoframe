@@ -1,0 +1,10 @@
+# ABOUTME: Runs the Photo Frame slideshow in the local labwc desktop session.
+# ABOUTME: Restarts the fullscreen viewer if it exits unexpectedly.
+[Unit]
+Description=Photo Frame kiosk
+
+[Service]
+Environment=GDK_BACKEND=wayland
+ExecStart=/usr/bin/python3 /usr/local/bin/photoframe-slideshow
+Restart=on-failure
+RestartSec=5

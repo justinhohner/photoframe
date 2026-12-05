@@ -1,0 +1,113 @@
+# ABOUTME: Configures the local HDMI slideshow independently of the application installer.
+# ABOUTME: Starts the slideshow inside the existing Raspberry Pi OS Wayland desktop.
+- name: Configure the Photo Frame kiosk
+  hosts: photoframes
+  gather_facts: false
+  become: true
+  vars:
+    kiosk_certificate: /usr/local/share/ca-certificates/photoframe-device.crt
+  tasks:
+    - name: Verify local slideshow with device certificate
+      ansible.builtin.uri:
+        url: https://127.0.0.1/kiosk/
+        ca_path: /etc/photoframe/tls/device.crt
+        validate_certs: true
+
+    - name: Identify the desktop user
+      ansible.builtin.setup:
+        gather_subset: ['!all', '!min', user]
+      become: false
+
+    - name: Locate the active Wayland socket
+      ansible.builtin.find:
+        paths: "/run/user/{{ ansible_facts.user_uid }}"
+        patterns: 'wayland-*'
+        file_type: any
+      register: kiosk_runtime
+      become: false
+
+    - name: Require one active Wayland session for the desktop user
+      ansible.builtin.assert:
+        that: kiosk_runtime.files | selectattr('issock') | list | length == 1
+        fail_msg: Log into the local labwc desktop before applying kiosk mode.
+
+    - name: Install the native Wayland slideshow dependencies
+      ansible.builtin.apt:
+        name: [python3-gi, gir1.2-gtk-3.0]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+        install_recommends: false
+
+    - name: Trust the Photo Frame device certificate
+      ansible.builtin.copy:
+        src: /etc/photoframe/tls/device.crt
+        dest: "{{ kiosk_certificate }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: '0644'
+      register: kiosk_trust
+
+    - name: Refresh the Pi certificate store
+      ansible.builtin.command: update-ca-certificates
+      when: kiosk_trust.changed
+
+    - name: Install the native slideshow
+      ansible.builtin.copy:
+        src: photoframe-slideshow.py
+        dest: /usr/local/bin/photoframe-slideshow
+        owner: root
+        group: root
+        mode: '0644'
+      register: kiosk_viewer
+
+    - name: Install the user kiosk service
+      ansible.builtin.copy:
+        src: photoframe-kiosk.service
+        dest: /etc/systemd/user/photoframe-kiosk.service
+        owner: root
+        group: root
+        mode: '0644'
+      register: kiosk_unit
+
+    - name: Configure kiosk startup in labwc
+      become: false
+      block:
+        - name: Ensure labwc configuration directory exists
+          ansible.builtin.file:
+            path: "{{ ansible_facts.user_dir }}/.config/labwc"
+            state: directory
+
+        - name: Keep default labwc startup if no personal script exists
+          ansible.builtin.copy:
+            src: /etc/xdg/labwc/autostart
+            dest: "{{ ansible_facts.user_dir }}/.config/labwc/autostart"
+            remote_src: true
+            force: false
+            mode: '0755'
+
+        - name: Start the kiosk when labwc starts
+          ansible.builtin.blockinfile:
+            path: "{{ ansible_facts.user_dir }}/.config/labwc/autostart"
+            marker: '# {mark} PHOTOFRAME KIOSK'
+            block: |
+              systemctl --user import-environment WAYLAND_DISPLAY
+              systemctl --user start photoframe-kiosk.service
+
+    - name: Launch kiosk in the active desktop session
+      become: false
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.user_uid }}"
+        WAYLAND_DISPLAY: "{{ (kiosk_runtime.files | selectattr('issock') | first).path | basename }}"
+      block:
+        - name: Set the Wayland display for the user service manager
+          ansible.builtin.command: systemctl --user import-environment WAYLAND_DISPLAY
+          changed_when: false
+
+        - name: Start the fullscreen slideshow
+          ansible.builtin.systemd_service:
+            name: photoframe-kiosk.service
+            scope: user
+            daemon_reload: "{{ kiosk_unit.changed }}"
+            state: "{{ 'restarted' if (kiosk_unit.changed or kiosk_trust.changed or kiosk_viewer.changed) else 'started' }}"
