@@ -4,6 +4,7 @@ import json
 import copy
 import re
 import sqlite3
+from contextlib import closing
 
 import yaml
 import subprocess
@@ -54,7 +55,7 @@ def test_database_backup_only_runs_for_a_release_change(tmp_path, release_change
     task = copy.deepcopy(next(task for task in tasks if task['name'] == 'Back up the database before release migrations'))
     source = tmp_path / 'source.sqlite3'
     backup = tmp_path / 'backup.sqlite3'
-    with sqlite3.connect(source) as database:
+    with closing(sqlite3.connect(source)) as database, database:
         database.execute('CREATE TABLE photos (name TEXT)')
         database.execute("INSERT INTO photos VALUES ('photo.jpg')")
     releases = tmp_path / 'releases'
@@ -80,7 +81,7 @@ def test_database_backup_only_runs_for_a_release_change(tmp_path, release_change
     assert_expected_controller_output(result.stderr)
     assert backup.exists() is release_changes
     if release_changes:
-        with sqlite3.connect(backup) as database:
+        with closing(sqlite3.connect(backup)) as database:
             assert database.execute('SELECT name FROM photos').fetchall() == [('photo.jpg',)]
 
 
