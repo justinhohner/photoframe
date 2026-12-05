@@ -84,3 +84,25 @@ def test_measurement_records_system_memory_and_swap_separately(tmp_path):
     assert result['minimum_system_available_bytes'] == 102400
     assert result['maximum_system_swap_used_bytes'] == 61440
     assert result['system_swap_in_pages'] == result['system_swap_out_pages'] == 0
+
+
+def test_measurement_cli_can_forward_private_input_without_recording_it(tmp_path):
+    import json
+    from pathlib import Path
+    script = Path(__file__).resolve().parent.parent / 'benchmarks/measure.py'
+    import subprocess
+    result = subprocess.run([sys.executable, str(script), '--output', str(tmp_path), '--forward-stdin', '--',
+        sys.executable, '-c', 'import sys; data=sys.stdin.read(); print(len(data))'],
+        input='private-test-input', capture_output=True, text=True)
+    assert result.returncode == 0 and result.stderr == ''
+    assert (tmp_path / 'stdout.txt').read_text() == '18\n'
+    assert 'private-test-input' not in (tmp_path / 'resources.json').read_text()
+    assert json.loads(result.stdout)['returncode'] == 0
+
+
+def test_measurement_exposes_timeline_and_observer_cost_for_comparison(tmp_path):
+    from benchmarks.measure import measure
+    result = measure([sys.executable, '-c', 'pass'], tmp_path, timeout=10)
+    assert result['started_unix_seconds'] > 0
+    assert result['started_monotonic_seconds'] > 0
+    assert result['observer_cpu_seconds'] >= 0
