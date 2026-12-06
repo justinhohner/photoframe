@@ -27,7 +27,7 @@ def read_host(directory):
         'swap_in_pages': int(swap['pswpin']), 'swap_out_pages': int(swap['pswpout'])}
 
 
-def measure(command, directory, timeout, proc_directory=Path('/proc')):
+def measure(command, directory, timeout, proc_directory=Path('/proc'), forward_stdin=False):
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError('Measurement timeout must be finite and positive')
     directory = Path(directory)
@@ -36,10 +36,12 @@ def measure(command, directory, timeout, proc_directory=Path('/proc')):
         os.chmod(output.name, 0o600)
         os.chmod(errors.name, 0o600)
         started = time.monotonic()
+        started_unix = time.time()
+        observer_started = time.process_time()
         timed_out = False
         samples = [read_host(proc_directory)]
         sample_at = started + 0.25
-        with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=output, stderr=errors, start_new_session=True) as process:
+        with subprocess.Popen(command, stdin=None if forward_stdin else subprocess.DEVNULL, stdout=output, stderr=errors, start_new_session=True) as process:
             try:
                 while True:
                     pid, status, usage = os.wait4(process.pid, os.WNOHANG)
@@ -70,7 +72,8 @@ def measure(command, directory, timeout, proc_directory=Path('/proc')):
                 'system_swap_in_pages': samples[-1]['swap_in_pages'] - samples[0]['swap_in_pages'],
                 'system_swap_out_pages': samples[-1]['swap_out_pages'] - samples[0]['swap_out_pages'],
                 'system_memory_sample_interval_seconds': 0.25}
-        return dict(host, **{'returncode': process.returncode, 'timed_out': timed_out,
+        return dict(host, **{'started_unix_seconds': started_unix, 'started_monotonic_seconds': started,
+            'observer_cpu_seconds': time.process_time() - observer_started, 'returncode': process.returncode, 'timed_out': timed_out,
             'wall_seconds': time.monotonic() - started,
             'user_cpu_seconds': usage.ru_utime, 'system_cpu_seconds': usage.ru_stime,
             'peak_child_rss_bytes': rss_bytes(usage.ru_maxrss, sys.platform),
@@ -84,9 +87,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', required=True)
     parser.add_argument('--timeout', type=float, default=600)
+    parser.add_argument('--forward-stdin', action='store_true')
     parser.add_argument('command', nargs='+')
     args = parser.parse_args()
-    result = measure(args.command, args.output, args.timeout)
+    result = measure(args.command, args.output, args.timeout, forward_stdin=args.forward_stdin)
     Path(args.output, 'resources.json').write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result))
     return 124 if result['timed_out'] else result['returncode']

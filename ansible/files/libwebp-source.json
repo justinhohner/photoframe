@@ -1,0 +1,17 @@
+{
+  "version": "1.5.0",
+  "package_version": "1.5.0-0.1+photoframe1",
+  "source_control": "https://deb.debian.org/debian/pool/main/libw/libwebp/libwebp_1.5.0-0.1.dsc",
+  "archives": [
+    {
+      "filename": "libwebp_1.5.0.orig.tar.gz",
+      "url": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.5.0.tar.gz",
+      "sha256": "7d6fab70cf844bf6769077bd5d7a74893f8ffd4dfb42861745750c63c2a5c92c"
+    },
+    {
+      "filename": "libwebp_1.5.0-0.1.debian.tar.xz",
+      "url": "https://deb.debian.org/debian/pool/main/libw/libwebp/libwebp_1.5.0-0.1.debian.tar.xz",
+      "sha256": "0dc0e727dc5f5e04ddd41b482f964626e92658099981b57ddd156b530ae01826"
+    }
+  ]
+}

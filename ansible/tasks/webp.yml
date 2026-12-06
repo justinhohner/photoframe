@@ -1,0 +1,206 @@
+# ABOUTME: Rebuilds pinned Debian WebP sources with ARMv6 runtime CPU detection.
+# ABOUTME: Tests privately staged libraries before any atomic system package replacement.
+- name: Read the approved native WebP source manifest
+  ansible.builtin.set_fact:
+    photoframe_webp: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/files/libwebp-source.json') | from_json }}"
+
+- name: Identify immutable native build inputs
+  ansible.builtin.set_fact:
+    photoframe_webp_work: "/var/cache/photoframe-build/webp-{{ photoframe_webp.package_version }}-{{ ((photoframe_webp | to_json) ~ lookup('ansible.builtin.file', playbook_dir ~ '/files/build-webp.sh')) | hash('sha256') }}"
+    photoframe_webp_downloads: "{{ lookup('ansible.builtin.env', 'HOME') }}/.cache/photoframe/libwebp-{{ photoframe_webp.version }}"
+
+- name: Read the device architecture
+  ansible.builtin.command:
+    argv: [uname, -m]
+  register: photoframe_webp_architecture
+  changed_when: false
+
+- name: Read the installed WebP package version
+  ansible.builtin.command:
+    argv: [dpkg-query, -W, '-f=${Version}', libwebp7]
+  register: photoframe_webp_version
+  changed_when: false
+
+- name: Require the reviewed ARMv6 package baseline
+  ansible.builtin.assert:
+    that:
+      - photoframe_webp_architecture.stdout == 'armv6l'
+      - photoframe_webp_version.stdout in ['1.5.0-0.1', photoframe_webp.package_version]
+    fail_msg: This repair is reviewed only for ARMv6 and WebP 1.5.0; review source pins for other releases rather than downgrading.
+
+- name: Install native package build prerequisites
+  ansible.builtin.apt:
+    name: [build-essential, cmake, debhelper-compat, libgif-dev, libglut-dev, libjpeg-dev, libpng-dev, libtiff-dev, pkgconf]
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+    lock_timeout: 300
+
+- name: Create native build group
+  ansible.builtin.group:
+    name: photoframe-build
+    system: true
+
+- name: Create private native build identity
+  ansible.builtin.user:
+    name: photoframe-build
+    group: photoframe-build
+    system: true
+    create_home: true
+    home: /var/cache/photoframe-build
+    shell: /usr/sbin/nologin
+
+- name: Create private native build directories
+  ansible.builtin.file:
+    path: '{{ item }}'
+    state: directory
+    owner: photoframe-build
+    group: photoframe-build
+    mode: '0700'
+  loop:
+    - /var/cache/photoframe-build
+    - /var/cache/photoframe-build/.ansible
+    - /var/cache/photoframe-build/.ansible/tmp
+    - '{{ photoframe_webp_work }}'
+    - '{{ photoframe_webp_work }}/preview'
+
+- name: Create protected native tooling directory
+  ansible.builtin.file:
+    path: /opt/photoframe/build-tools
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install reviewed native build and decoder tools
+  ansible.builtin.copy:
+    src: '{{ item.src }}'
+    dest: '/opt/photoframe/build-tools/{{ item.name }}'
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - {src: files/build-webp.sh, name: build-webp.sh}
+    - {src: '{{ playbook_dir }}/../installation/native.py', name: native.py}
+
+- name: Create private controller source cache
+  ansible.builtin.file:
+    path: '{{ photoframe_webp_downloads }}'
+    state: directory
+    mode: '0700'
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: '{{ ansible_playbook_python }}'
+
+- name: Download hash-pinned upstream and Debian sources
+  ansible.builtin.get_url:
+    url: '{{ item.url }}'
+    dest: '{{ photoframe_webp_downloads }}/{{ item.filename }}'
+    checksum: 'sha256:{{ item.sha256 }}'
+    mode: '0600'
+    timeout: 120
+  loop: '{{ photoframe_webp.archives }}'
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: '{{ ansible_playbook_python }}'
+
+- name: Extract verified upstream source under the build identity
+  ansible.builtin.unarchive:
+    src: '{{ photoframe_webp_downloads }}/{{ photoframe_webp.archives[0].filename }}'
+    dest: '{{ photoframe_webp_work }}'
+    owner: photoframe-build
+    group: photoframe-build
+    creates: '{{ photoframe_webp_work }}/libwebp-{{ photoframe_webp.version }}/configure'
+
+- name: Extract verified Debian packaging
+  ansible.builtin.unarchive:
+    src: '{{ photoframe_webp_downloads }}/{{ photoframe_webp.archives[1].filename }}'
+    dest: '{{ photoframe_webp_work }}/libwebp-{{ photoframe_webp.version }}'
+    owner: photoframe-build
+    group: photoframe-build
+    creates: '{{ photoframe_webp_work }}/libwebp-{{ photoframe_webp.version }}/debian/control'
+
+- name: Build native WebP packages without application credentials
+  ansible.builtin.command:
+    argv: [/bin/bash, /opt/photoframe/build-tools/build-webp.sh, '{{ photoframe_webp_work }}/libwebp-{{ photoframe_webp.version }}']
+    creates: '{{ photoframe_webp_work }}/.packages-built'
+  become_user: photoframe-build
+  async: 21600
+  poll: 15
+
+- name: Stage shared libraries without installing system packages
+  ansible.builtin.command:
+    argv: [dpkg-deb, --extract, '{{ photoframe_webp_work }}/{{ item }}_{{ photoframe_webp.package_version }}_armhf.deb', '{{ photoframe_webp_work }}/preview']
+  become_user: photoframe-build
+  loop: [libsharpyuv0, libwebp7, libwebpdemux2, libwebpmux3]
+  changed_when: false
+
+- name: Verify all image formats against staged WebP libraries
+  ansible.builtin.command:
+    argv: ['{{ photoframe_webp_python }}', /opt/photoframe/build-tools/native.py]
+  become_user: photoframe-build
+  environment:
+    LD_LIBRARY_PATH: '{{ photoframe_webp_work }}/preview/usr/lib/arm-linux-gnueabihf'
+    PYTHONDONTWRITEBYTECODE: '1'
+  changed_when: false
+
+- name: Collect installed package identities
+  ansible.builtin.package_facts:
+    manager: apt
+
+- name: Select runtime libraries and installed companion packages
+  ansible.builtin.set_fact:
+    photoframe_webp_packages: "{{ ['libsharpyuv0', 'libwebp7', 'libwebpdemux2', 'libwebpmux3'] + (['libwebp-dev', 'libwebpdecoder3', 'libsharpyuv-dev', 'webp'] | intersect(ansible_facts.packages.keys() | list) | sort) }}"
+
+- name: Create protected native package cache
+  ansible.builtin.file:
+    path: /var/cache/photoframe-native
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Copy validated packages to the root-owned installation cache
+  ansible.builtin.copy:
+    src: '{{ photoframe_webp_work }}/{{ item }}_{{ photoframe_webp.package_version }}_armhf.deb'
+    dest: '/var/cache/photoframe-native/{{ item }}_{{ photoframe_webp.package_version }}_armhf.deb'
+    remote_src: true
+    owner: root
+    group: root
+    mode: '0644'
+  loop: '{{ photoframe_webp_packages }}'
+
+- name: Read staged package identity and architecture
+  ansible.builtin.command:
+    argv: [dpkg-deb, --show, '--showformat=${Package} ${Version} ${Architecture}', '/var/cache/photoframe-native/{{ item }}_{{ photoframe_webp.package_version }}_armhf.deb']
+  loop: '{{ photoframe_webp_packages }}'
+  register: photoframe_webp_package_identity
+  changed_when: false
+
+- name: Require reviewed package identities before privileged installation
+  ansible.builtin.assert:
+    that: item.stdout == item.item ~ ' ' ~ photoframe_webp.package_version ~ ' armhf'
+  loop: '{{ photoframe_webp_package_identity.results }}'
+
+- name: Collect exact native package installation paths
+  ansible.builtin.set_fact:
+    photoframe_webp_install_paths: "{{ photoframe_webp_packages | map('regex_replace', '^(.*)$', '/var/cache/photoframe-native/\\1_' ~ photoframe_webp.package_version ~ '_armhf.deb') | list }}"
+
+- name: Install verified WebP packages atomically
+  ansible.builtin.command:
+    argv: "{{ ['/usr/bin/apt-get', '--assume-yes', '--no-remove', 'install'] + photoframe_webp_install_paths }}"
+  environment:
+    LC_ALL: C.UTF-8
+  register: photoframe_webp_installation
+  changed_when: "'0 upgraded, 0 newly installed' not in photoframe_webp_installation.stdout"
+  when: photoframe_webp_install | bool
+
+- name: Verify installed system libraries decode all required formats
+  ansible.builtin.command:
+    argv: ['{{ photoframe_webp_python }}', /opt/photoframe/build-tools/native.py]
+  become_user: photoframe-build
+  changed_when: false
+  when: photoframe_webp_install | bool

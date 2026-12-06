@@ -168,6 +168,37 @@
       - check
   changed_when: false
 
+- name: Install the decoded-format readiness check
+  ansible.builtin.copy:
+    src: '{{ playbook_dir }}/../installation/native.py'
+    dest: '{{ photoframe_release }}/native.py'
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Probe native image decoding without application credentials
+  ansible.builtin.command:
+    argv: ['{{ photoframe_release }}/venv/bin/python', '{{ photoframe_release }}/native.py', --webp-only]
+  become_user: photoframe
+  changed_when: false
+  register: photoframe_native_format_probe
+  failed_when: photoframe_native_format_probe.rc not in [0, -4]
+
+- name: Repair the reviewed ARMv6 WebP dispatch failure
+  ansible.builtin.include_tasks: webp.yml
+  vars:
+    photoframe_webp_install: true
+    photoframe_webp_python: '{{ photoframe_release }}/venv/bin/python'
+  when:
+    - photoframe_platform.architecture == 'armv6l'
+    - photoframe_native_format_probe.rc == -4
+
+- name: Verify real image formats before provisioning
+  ansible.builtin.command:
+    argv: ['{{ photoframe_release }}/venv/bin/python', '{{ photoframe_release }}/native.py']
+  become_user: photoframe
+  changed_when: false
+
 - name: Record verified native installation
   ansible.builtin.copy:
     content: "{{ photoframe_wheel_lock }}\n"

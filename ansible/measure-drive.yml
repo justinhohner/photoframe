@@ -1,0 +1,72 @@
+# ABOUTME: Measures actual authenticated Drive folder metadata without downloading images.
+# ABOUTME: Reuses private stdin configuration and publishes only numeric resource summaries.
+- name: Measure the installed Drive connection
+  hosts: photoframes
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Reuse the installer environment reader
+      ansible.builtin.set_fact:
+        photoframe_measure_environment_argv: "{{ ((lookup('ansible.builtin.file', playbook_dir ~ '/tasks/application.yml') | from_yaml | selectattr('name', 'equalto', 'Read installed application environment') | first)['ansible.builtin.command'])['argv'] }}"
+
+    - name: Read protected runtime configuration without logging values
+      ansible.builtin.command:
+        argv: '{{ photoframe_measure_environment_argv }}'
+      changed_when: false
+      no_log: true
+      register: photoframe_measure_environment
+
+    - name: Create protected measurement tool directory
+      ansible.builtin.file:
+        path: /opt/photoframe/benchmarks
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install reviewed resource and report tools
+      ansible.builtin.copy:
+        src: '{{ playbook_dir }}/../benchmarks/{{ item }}'
+        dest: '/opt/photoframe/benchmarks/{{ item }}'
+        owner: root
+        group: root
+        mode: '0644'
+      loop: [measure.py, reports.py]
+
+    - name: Create a private metadata measurement directory
+      ansible.builtin.tempfile:
+        state: directory
+        path: /var/tmp
+        prefix: photoframe-drive-measure-
+      register: photoframe_drive_measurement
+      changed_when: false
+
+    - name: Confine metadata command output to the application identity
+      ansible.builtin.file:
+        path: '{{ photoframe_drive_measurement.path }}'
+        owner: photoframe
+        group: photoframe
+        mode: '0700'
+      changed_when: false
+
+    - name: Measure authenticated folder metadata requests
+      ansible.builtin.command:
+        argv: [/usr/bin/python3, /opt/photoframe/benchmarks/measure.py, --output, '{{ photoframe_drive_measurement.path }}/{{ item }}', --timeout, '90', --forward-stdin, '--', /opt/photoframe/current/venv/bin/python, /opt/photoframe/current/management.py, test_drive, --no-color]
+        chdir: /opt/photoframe/current
+        stdin: "{{ {'environment': (photoframe_measure_environment.stdout | from_json)} | to_json }}"
+        stdin_add_newline: false
+      become_user: photoframe
+      no_log: true
+      changed_when: false
+      loop: [0, 1, 2]
+
+    - name: Extract numeric metadata measurements without private folder data
+      ansible.builtin.command:
+        argv: [/usr/bin/python3, /opt/photoframe/benchmarks/reports.py, '{{ photoframe_drive_measurement.path }}/{{ item }}']
+      changed_when: false
+      register: photoframe_drive_reports
+      loop: [0, 1, 2]
+
+    - name: Report authenticated metadata scope and measured counters
+      ansible.builtin.debug:
+        msg: "{{ photoframe_drive_reports.results | map(attribute='stdout') | map('from_json') | list }}"

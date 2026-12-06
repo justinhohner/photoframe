@@ -170,6 +170,17 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Signing-key exposure fixed in issue22. The initial signing key was invalidated by verified rotation; the current key is absent from sudo setup logs/public unit properties. Audit logs were preserved.
 - Display configuration remains a separate future playbook. Performance work remains deferred.
 
+### Native WebP compatibility — Agent Scratch Space (#23)
+
+- [x] Capture real SIGILL, identify system-library instruction and matching upstream runtime-dispatch bug.
+- [x] Obtain Justin’s explicit exception for an isolated libwebp rebuild; retain Piwheels Python dependencies.
+- [x] Write/run failing real-device regression plus local source/build/readiness contracts before implementation.
+- [x] Prepare pinned-source, non-root Debian build and private format verification; initial/CD activation gates.
+- [x] Obtain Justin’s quiet-window and #23 commit-message approval.
+- [ ] Finish native build, inspect logs/staged artifacts, run device regression green, then install and verify repeat apply.
+- [ ] Repeat the #19 baseline in a controlled window, publish results and agree acceptance budgets.
+- [ ] Resume #11–#18 in dependency order, each change tests-first.
+- Timing cohort during active apt-get is diagnostic only. #20 automatic deployment remains unfinished and must not be silently dropped.
 ### HDMI kiosk — Agent Scratch Space
 
 - Issue #24 tracks the separate kiosk playbook. Justin approved fullscreen Cog in the existing labwc session and asked to leave the local OAuth client file untouched and untracked.
@@ -178,3 +189,9 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - The photo sync verified all 163 Drive entries against their MD5 checksums. Five same-name pairs are identical, leaving 158 files on disk.
 - The kiosk playbook applied successfully. Cog's GPU path crashed at EGL export, so the service uses software rendering. The eager-loading slideshow still saturated the Pi, so the tested on-demand loading fix is committed at 8aa8e9c.
 - SSH recovered briefly and the kiosk was masked at runtime. Application deployment started, then the Pi stopped answering SSH again. Confirm deployment status and restore kiosk only after the fixed application serves HTTPS.
+
+### Desktop background activity — Agent Scratch Space (#28)
+
+- [x] Identify duplicate desktop supervisors and record issue28.
+- [x] Obtain Justin’s approval and temporarily stop only the redundant supervisors for the rebuild/baseline; preserve stable desktop and GTK slideshow.
+- [ ] Trace the duplicate startup origin and fix in a separate tests-first display task; no startup files changed during this measurement.
