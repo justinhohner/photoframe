@@ -1,0 +1,27 @@
+# ABOUTME: Restricts build guests to public HTTP/HTTPS and host DHCP/DNS.
+# ABOUTME: Leaves firewall rules for all unrelated host interfaces untouched.
+destroy table inet photoframe_runner
+table inet photoframe_runner {
+  chain input {
+    type filter hook input priority -20; policy accept;
+    iifname "{{ runner_bridge }}" jump guest_input
+  }
+  chain forward {
+    type filter hook forward priority -20; policy accept;
+    iifname "{{ runner_bridge }}" jump guest_forward
+  }
+  chain guest_input {
+    meta nfproto ipv6 counter drop
+    ct state established,related accept
+    udp dport { 53, 67 } accept
+    tcp dport 53 accept
+    counter drop
+  }
+  chain guest_forward {
+    meta nfproto ipv6 counter drop
+    ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 198.18.0.0/15, 224.0.0.0/4, 240.0.0.0/4 } counter drop
+    ct state established,related accept
+    tcp dport { 80, 443 } accept
+    counter drop
+  }
+}

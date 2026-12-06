@@ -1,0 +1,29 @@
+# ABOUTME: Installs the photo frame application as protected native services.
+# ABOUTME: Checks platform support and stores administrator credentials through the controller.
+- name: Install photo frame application services
+  hosts: photoframes
+  gather_facts: false
+  become: true
+  serial: 1
+  vars:
+    photoframe_release_owner: root
+  vars_files:
+    - vars.yml
+  pre_tasks:
+    - name: Check device and controller prerequisites
+      ansible.builtin.import_tasks: tasks/preflight.yml
+  tasks:
+    - name: Install application and persist credentials
+      ansible.builtin.import_tasks: tasks/application.yml
+    - name: Configure HTTPS and activate services
+      ansible.builtin.import_tasks: tasks/services.yml
+  handlers:
+    - name: Restart photoframe
+      ansible.builtin.systemd_service:
+        name: photoframe
+        daemon_reload: true
+        state: restarted
+    - name: Reload nginx
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: reloaded

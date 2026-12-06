@@ -1,0 +1,26 @@
+# ABOUTME: Recreates the isolated build guest after every job or guest failure.
+# ABOUTME: Keeps registration credentials on the trusted host outside guest storage.
+[Unit]
+Description=Disposable photo frame runner controller
+After=network-online.target libvirtd.service photoframe-runner-firewall.service
+Wants=network-online.target
+Requires=libvirtd.service photoframe-runner-firewall.service
+RequiresMountsFor=/var/lib/photoframe-runner
+
+[Service]
+Type=simple
+Environment=XDG_CACHE_HOME=/var/lib/photoframe-runner/cache
+ExecStart=/bin/bash /usr/local/lib/photoframe-runner/runner-cycle.sh
+Restart=always
+RestartSec=30
+TimeoutStopSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/photoframe-runner /run
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_OVERRIDE CAP_FOWNER
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

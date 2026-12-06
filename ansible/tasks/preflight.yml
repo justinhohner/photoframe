@@ -1,0 +1,155 @@
+# ABOUTME: Performs platform and controller checks before installation changes.
+# ABOUTME: Provides a read-only check mode and rejects unsupported OS releases.
+- name: Detect Raspberry Pi hardware and operating system
+  ansible.builtin.script:
+    cmd: "{{ playbook_dir }}/../installation/device.py"
+    executable: /usr/bin/python3
+  become: false
+  check_mode: false
+  changed_when: false
+  register: photoframe_probe
+
+- name: Read detected platform
+  ansible.builtin.set_fact:
+    photoframe_platform: "{{ photoframe_probe.stdout | trim | from_json }}"
+
+- name: Require a supported Raspberry Pi OS installation
+  ansible.builtin.assert:
+    that: photoframe_platform.supported
+    fail_msg: "{{ photoframe_platform.errors | join('; ') }}"
+
+- name: Gather service and network facts
+  ansible.builtin.setup:
+    gather_subset:
+      - '!all'
+      - min
+      - network
+  become: false
+
+- name: Require systemd and a detected LAN interface
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.service_mgr == 'systemd'
+      - ansible_facts.default_ipv4.address is defined
+      - ansible_facts.default_ipv4.prefix is defined
+    fail_msg: A systemd installation and a default IPv4 interface are required
+
+- name: Determine installation identity and addresses
+  ansible.builtin.set_fact:
+    photoframe_names: "{{ ([ansible_facts.hostname, ansible_facts.hostname ~ '.local', 'localhost', '127.0.0.1'] + ansible_facts.all_ipv4_addresses + photoframe_extra_hostnames) | unique | list }}"
+    photoframe_url: "https://{{ ansible_host | default(inventory_hostname) }}/admin/"
+    photoframe_allowed_networks:
+      - "{{ ansible_facts.default_ipv4.network }}/{{ ansible_facts.default_ipv4.prefix }}"
+      - 127.0.0.1/32
+      - 100.64.0.0/10
+
+- name: Validate certificate and host names
+  ansible.builtin.assert:
+    that:
+      - photoframe_names | select('match', '^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$') | list | length == photoframe_names | length
+    fail_msg: Host names must contain only valid DNS name or IPv4 address characters
+
+- name: Locate the committed application revision
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ playbook_dir }}/.."
+      - rev-parse
+      - --verify
+      - --end-of-options
+      - "{{ photoframe_revision }}^{commit}"
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: photoframe_commit
+
+- name: Check for uncommitted application changes
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ playbook_dir }}/.."
+      - status
+      - --porcelain
+      - --untracked-files=no
+      - --
+      - manage.py
+      - authenticate.py
+      - requirements.txt
+      - photoframe
+      - sites
+      - display
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  register: photoframe_source_status
+
+- name: Require committed application source
+  ansible.builtin.assert:
+    that: photoframe_source_status.stdout | trim | length == 0
+    fail_msg: Commit application changes before installing; deployment archives only committed source
+
+- name: Define release and controller commands
+  ansible.builtin.set_fact:
+    photoframe_release: "/opt/photoframe/releases/{{ photoframe_commit.stdout | trim }}"
+    photoframe_vault_command:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/../installation/vault.py"
+    photoframe_vault_options:
+      - --account
+      - "{{ photoframe_account }}"
+      - --vault
+      - "{{ photoframe_vault }}"
+      - --title
+      - "{{ photoframe_item_title }}"
+      - --host
+      - "{{ ansible_facts.hostname }}"
+      - --url
+      - "{{ photoframe_url }}"
+
+- name: Verify personal vault access without creating credentials
+  when: photoframe_manage_credentials | bool
+  block:
+    - name: Inspect the installation vault item
+      ansible.builtin.command:
+        argv: "{{ photoframe_vault_command + ['inspect'] + photoframe_vault_options }}"
+      vars:
+        ansible_python_interpreter: "{{ ansible_playbook_python }}"
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      changed_when: false
+      no_log: true
+      register: photoframe_vault_status
+  rescue:
+    - name: Explain vault prerequisite
+      ansible.builtin.fail:
+        msg: Unlock the personal 1Password account and verify the selected vault and unique item title on the controller
+
+- name: Inspect application configuration state
+  ansible.builtin.stat:
+    path: /etc/photoframe/environment
+  register: photoframe_environment_status
+
+- name: Protect credentials of an installed application
+  when: photoframe_manage_credentials | bool
+  ansible.builtin.assert:
+    that: not photoframe_environment_status.stat.exists or (photoframe_vault_status.stdout | from_json).exists
+    fail_msg: Application configuration exists without its vault item; recover the vault credentials before reinstalling
+
+- name: Require existing application configuration for deployment
+  ansible.builtin.assert:
+    that: photoframe_environment_status.stat.exists
+    fail_msg: Complete personal-vault-backed installation before automatic deployment
+  when: not photoframe_manage_credentials | bool
+
+- name: Report detected device
+  ansible.builtin.debug:
+    msg: "{{ photoframe_platform.model }}; {{ photoframe_platform.architecture }}; {{ photoframe_platform.os_id }} {{ photoframe_platform.os_version }}; Python {{ photoframe_platform.python | join('.') }}"
+
+- name: Finish read-only preflight in check mode
+  ansible.builtin.meta: end_host
+  when: ansible_check_mode

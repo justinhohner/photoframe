@@ -1,0 +1,173 @@
+# ABOUTME: Prepares a verified build guest image on the isolated server2 network.
+# ABOUTME: Publishes a read-only base only after guest preparation and isolation checks pass.
+- import_playbook: runner.yml
+
+- name: Build the disposable runner base image
+  hosts: server2
+  become: true
+  gather_facts: false
+  vars_files: [runner-vars.yml]
+  tasks:
+    - name: Identify the reviewed guest image inputs
+      ansible.builtin.set_fact:
+        runner_base_id: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/templates/runner-base.yml.j2') ~ runner_cloud_sha256 ~ runner_archive_sha256) | hash('sha256') }}"
+
+    - name: Define guest image paths
+      ansible.builtin.set_fact:
+        runner_image_directory: /var/lib/photoframe-runner/images
+        runner_base_path: "/var/lib/photoframe-runner/images/base-{{ runner_base_id }}.qcow2"
+        runner_base_domain: "photoframe-base-{{ runner_base_id[:12] }}"
+
+    - name: Inspect verified guest image marker
+      ansible.builtin.stat:
+        path: "{{ runner_base_path }}.ready"
+      register: runner_base_ready
+
+    - name: Prepare guest image inputs
+      when: not runner_base_ready.stat.exists
+      block:
+        - name: Create protected guest image storage
+          ansible.builtin.file:
+            path: "{{ runner_image_directory }}"
+            state: directory
+            owner: root
+            group: libvirt-qemu
+            mode: '0750'
+
+        - name: Download checksum-pinned Ubuntu cloud image
+          ansible.builtin.get_url:
+            url: "{{ runner_cloud_url }}"
+            dest: "{{ runner_image_directory }}/cloud-{{ runner_cloud_sha256 }}.qcow2"
+            checksum: "sha256:{{ runner_cloud_sha256 }}"
+            owner: root
+            group: libvirt-qemu
+            mode: '0440'
+            timeout: 60
+
+        - name: Render guest preparation configuration
+          ansible.builtin.template:
+            src: runner-base.yml.j2
+            dest: "/etc/photoframe-runner/base-{{ runner_base_id }}.yml"
+            mode: '0600'
+
+        - name: Package typed cloud-init configuration
+          ansible.builtin.command:
+            argv: [cloud-init, devel, make-mime, -a, '/etc/photoframe-runner/base-{{ runner_base_id }}.yml:cloud-config']
+          register: runner_base_mime
+          changed_when: false
+
+        - name: Write guest user data
+          ansible.builtin.copy:
+            content: "{{ runner_base_mime.stdout }}\n"
+            dest: "{{ runner_image_directory }}/base-{{ runner_base_id }}.user-data"
+            owner: root
+            group: libvirt-qemu
+            mode: '0640'
+
+        - name: Write guest instance identity
+          ansible.builtin.copy:
+            content: "{{ {'instance-id': runner_base_domain, 'local-hostname': 'photoframe-build'} | to_json }}\n"
+            dest: "{{ runner_image_directory }}/base-{{ runner_base_id }}.meta-data"
+            owner: root
+            group: libvirt-qemu
+            mode: '0640'
+
+        - name: Create guest configuration disk
+          ansible.builtin.command:
+            argv: [cloud-localds, '{{ runner_base_path }}.seed', '{{ runner_image_directory }}/base-{{ runner_base_id }}.user-data', '{{ runner_image_directory }}/base-{{ runner_base_id }}.meta-data']
+            creates: '{{ runner_base_path }}.seed'
+
+        - name: Create guest base overlay
+          ansible.builtin.command:
+            argv: [qemu-img, create, -f, qcow2, -F, qcow2, -b, '{{ runner_image_directory }}/cloud-{{ runner_cloud_sha256 }}.qcow2', '{{ runner_base_path }}', 32G]
+            creates: '{{ runner_base_path }}'
+
+        - name: Allow QEMU to prepare the base image
+          ansible.builtin.file:
+            path: '{{ runner_base_path }}'
+            owner: libvirt-qemu
+            group: libvirt-qemu
+            mode: '0600'
+
+        - name: Allow QEMU to read configuration disk
+          ansible.builtin.file:
+            path: '{{ runner_base_path }}.seed'
+            owner: root
+            group: libvirt-qemu
+            mode: '0640'
+
+        - name: Create guest console log
+          ansible.builtin.copy:
+            content: ''
+            dest: '{{ runner_base_path }}.console'
+            owner: libvirt-qemu
+            group: libvirt-qemu
+            mode: '0600'
+            force: false
+
+        - name: Inspect preparation guest
+          ansible.builtin.command:
+            argv: [virsh, dominfo, '{{ runner_base_domain }}']
+          register: runner_preparation_guest
+          changed_when: false
+          failed_when: runner_preparation_guest.rc not in [0, 1]
+
+        - name: Start isolated base preparation guest
+          ansible.builtin.command:
+            argv:
+              - virt-install
+              - '--name={{ runner_base_domain }}'
+              - --memory=8192
+              - --vcpus=4
+              - --import
+              - '--disk=path={{ runner_base_path }},format=qcow2,bus=virtio'
+              - '--disk=path={{ runner_base_path }}.seed,device=cdrom'
+              - '--network=network=photoframe-build,mac={{ runner_mac }}'
+              - --os-variant=ubuntu24.04
+              - --graphics=none
+              - '--serial=file,path={{ runner_base_path }}.console'
+              - --noautoconsole
+          when: runner_preparation_guest.rc == 1
+
+        - name: Wait for verified guest preparation to power off
+          ansible.builtin.command:
+            argv: [virsh, domstate, '{{ runner_base_domain }}']
+          environment:
+            LC_ALL: C
+          changed_when: false
+          register: runner_preparation_state
+          until: "'shut off' in runner_preparation_state.stdout"
+          retries: 180
+          delay: 10
+
+        - name: Require successful preparation and actual guest isolation tests
+          ansible.builtin.command:
+            argv:
+              - /usr/bin/python3
+              - -c
+              - "from pathlib import Path; import sys; log = Path(sys.argv[1]).read_text(errors='replace'); assert 'PHOTOFRAME_BASE_READY' in log and 'PHOTOFRAME_GUEST_ISOLATION_VERIFIED' in log, 'Guest preparation failed; inspect its protected console log'"
+              - '{{ runner_base_path }}.console'
+          changed_when: false
+
+        - name: Remove preparation guest definition
+          ansible.builtin.command:
+            argv: [virsh, undefine, '{{ runner_base_domain }}']
+
+        - name: Protect the verified base image from job writes
+          ansible.builtin.file:
+            path: '{{ runner_base_path }}'
+            owner: root
+            group: libvirt-qemu
+            mode: '0440'
+
+        - name: Record verified base image
+          ansible.builtin.copy:
+            content: '{{ runner_base_id }}'
+            dest: '{{ runner_base_path }}.ready'
+            owner: root
+            group: root
+            mode: '0600'
+
+    - name: Report verified base image path
+      ansible.builtin.debug:
+        msg: '{{ runner_base_path }}'

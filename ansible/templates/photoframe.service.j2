@@ -1,0 +1,26 @@
+# ABOUTME: Runs the application behind a local Unix socket as an unprivileged user.
+# ABOUTME: Restricts service writes to persistent state and runtime directories.
+[Unit]
+Description=Photo frame application
+After=network.target
+
+[Service]
+Type=simple
+User=photoframe
+Group=www-data
+WorkingDirectory=/opt/photoframe/current
+EnvironmentFile=/etc/photoframe/environment
+RuntimeDirectory=photoframe
+RuntimeDirectoryMode=0750
+ExecStart=/opt/photoframe/current/venv/bin/gunicorn photoframe.wsgi:application --bind unix:/run/photoframe/gunicorn.sock --workers {{ photoframe_platform.workers }} --threads 2 --umask 007 --access-logfile - --error-logfile -
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/photoframe /var/cache/photoframe /run/photoframe
+
+[Install]
+WantedBy=multi-user.target

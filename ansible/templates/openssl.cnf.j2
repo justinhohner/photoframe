@@ -1,0 +1,24 @@
+# ABOUTME: Defines the device certificate identity and supported connection names.
+# ABOUTME: Includes detected LAN and Tailscale IPv4 addresses as certificate alternatives.
+[req]
+prompt = no
+distinguished_name = identity
+x509_extensions = extensions
+
+[identity]
+CN = {{ ansible_facts.hostname }}.local
+
+[extensions]
+subjectAltName = @names
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+
+[names]
+{% for name in photoframe_names %}
+{% if name.replace('.', '').isdigit() %}
+IP.{{ loop.index }} = {{ name }}
+{% else %}
+DNS.{{ loop.index }} = {{ name }}
+{% endif %}
+{% endfor %}

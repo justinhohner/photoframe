@@ -13,6 +13,7 @@ class GoogleDriveConfigInline(admin.StackedInline):
 
 @admin.register(GoogleDriveConfig)
 class GoogleDriveConfigAdmin(admin.ModelAdmin):
+    change_form_template = 'admin/sites/googledriveconfig_change_form.html'
     list_display = ['site_connection', 'folder_id', 'include_subfolders', 'auth_status']
     readonly_fields = ['auth_status', 'test_connection_button']
     
@@ -21,33 +22,17 @@ class GoogleDriveConfigAdmin(admin.ModelAdmin):
         try:
             from .services import GoogleDriveService
             service = GoogleDriveService(obj.credentials_file)
-            return format_html('<span style="color: green;">✓ Authenticated</span>')
+            return format_html('<span style="color: {};">{}</span>', 'green', '✓ Authenticated')
         except Exception:
-            return format_html('<span style="color: red;">✗ Not Authenticated</span>')
+            return format_html('<span style="color: {};">{}</span>', 'red', '✗ Not Authenticated')
     auth_status.short_description = 'Authentication Status'
     
     def test_connection_button(self, obj):
         """Add test connection button"""
         return format_html(
-            '<button type="button" onclick="testConnection()" class="button">Test Connection</button>'
-            '<div id="test-result" style="margin-top: 10px;"></div>'
-            '<script>'
-            'function testConnection() {'
-            '  fetch("/sites/test-connection/")'
-            '    .then(response => response.json())'
-            '    .then(data => {'
-            '      const result = document.getElementById("test-result");'
-            '      if (data.success) {'
-            '        result.innerHTML = "<span style=\\"color: green;\\">✓ " + data.message + "</span>";'
-            '      } else {'
-            '        result.innerHTML = "<span style=\\"color: red;\\">✗ " + data.error + "</span>";'
-            '      }'
-            '    })'
-            '    .catch(error => {'
-            '      document.getElementById("test-result").innerHTML = "<span style=\\"color: red;\\">✗ Error: " + error + "</span>";'
-            '    });'
-            '}'
-            '</script>'
+            '<button type="button" id="test-connection" class="button">{}</button>'
+            '<div id="test-result" style="margin-top: 10px;"></div>',
+            'Test Connection',
         )
     test_connection_button.short_description = 'Test Connection'
     
