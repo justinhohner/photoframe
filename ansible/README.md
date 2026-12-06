@@ -113,3 +113,15 @@ The JSON file supplies `deployment_known_hosts` and may set `deployment_enabled`
 Before enabling polling, verify the root helper, exact sudo command restrictions, successful application delivery, and failure behavior on the actual device. Set `deployment_enabled=true` only after those checks. The timer runs once a minute after the previous invocation finishes; admission also uses a lock. A failed SHA is recorded in `/var/lib/photoframe-deployment/last-failure` and is not automatically retried. Logs are available through `journalctl -u photoframe-deployment.service` on server2 and the root-only `/var/log/photoframe-deployment.log` on the Pi.
 
 A migration/activation failure leaves HTTP 503 maintenance enabled and does not record success. The pre-migration SQLite backup is `/var/lib/photoframe/backups/<sha>.sqlite3`. There is no automatic database rollback: an administrator must inspect the failure, select a schema-compatible release or restore the backup with the service stopped, verify application health, and then remove `/run/photoframe-maintenance`. Clear server2's failed-SHA record only after resolving the problem. The separate display playbook remains outside this delivery scope.
+
+## Local HDMI kiosk
+
+With the application installed and the Pi logged into its labwc desktop, run:
+
+```sh
+.venv/bin/ansible-playbook -i ansible/inventory.yml ansible/kiosk.yml
+```
+
+The playbook installs the GTK slideshow dependencies, adds the device's public certificate to the Pi's trust store, and starts the fullscreen viewer in the inventory user's existing Wayland session. The viewer reads a photo catalogue over local HTTPS and displays one cached photo at a time. Labwc starts the service on desktop login. When desktop auto-login is configured, this happens at boot. Rerun the kiosk playbook after the application installer renews the device certificate.
+
+To exit the current kiosk session from SSH, run `systemctl --user stop photoframe-kiosk.service` as the desktop user. To disable startup, also remove the marked Photo Frame block in `~/.config/labwc/autostart`.
