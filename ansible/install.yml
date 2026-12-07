@@ -17,10 +17,17 @@
       ansible.builtin.import_tasks: tasks/application.yml
     - name: Configure HTTPS and activate services
       ansible.builtin.import_tasks: tasks/services.yml
+    - name: Run Drive synchronization in the background
+      ansible.builtin.import_tasks: tasks/sync.yml
   handlers:
     - name: Restart photoframe
       ansible.builtin.systemd_service:
         name: photoframe
+        daemon_reload: true
+        state: restarted
+    - name: Restart photoframe-sync
+      ansible.builtin.systemd_service:
+        name: photoframe-sync
         daemon_reload: true
         state: restarted
     - name: Reload nginx

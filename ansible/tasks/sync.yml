@@ -1,0 +1,17 @@
+# ABOUTME: Installs and starts the background Drive synchronization service.
+# ABOUTME: Shared by the full installer and the standalone sync playbook for existing devices.
+- name: Install the Drive synchronization service unit
+  ansible.builtin.template:
+    src: photoframe-sync.service.j2
+    dest: /etc/systemd/system/photoframe-sync.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart photoframe-sync
+
+- name: Enable Drive synchronization
+  ansible.builtin.systemd_service:
+    name: photoframe-sync
+    enabled: true
+    state: started
+    daemon_reload: true

@@ -81,7 +81,8 @@ def test_activation_has_a_fixed_root_boundary():
     source = (ROOT / 'installation/activation.py').read_text()
     assert "'/usr/bin/setpriv', '--reuid=photoframe', '--regid=photoframe'" in source
     assert "'--clear-groups', '--no-new-privs'" in source
-    assert "['/usr/bin/systemctl', action, 'photoframe.service']" in source
+    assert "['/usr/bin/systemctl', action, unit]" in source
+    assert "SERVICES = ('photoframe-sync.service', 'photoframe.service')" in source
     assert "'/run/photoframe-maintenance'" in source
     assert "'/etc/photoframe/environment'" in source
     assert 'shell=True' not in source
