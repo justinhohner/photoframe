@@ -1,32 +1,57 @@
-from django.shortcuts import render
-from django.http import FileResponse, Http404
-from django.views.decorators.http import require_safe
+# ABOUTME: Serves the kiosk page, the bounded playlist and the photo files it points to.
+# ABOUTME: Playback reads only local files; it never contacts Drive or waits for background work.
 from pathlib import Path
+
 from django.conf import settings
-import random
-import os
+from django.http import FileResponse, Http404, JsonResponse
+from django.shortcuts import render
+from django.urls import reverse
+from django.views.decorators.http import require_safe
+
+from display.playlist import page, playable
+from sites.preparation import prepared_file, prepared_root
 
 
+@require_safe
 def kiosk_view(request):
-    images_dir = Path(settings.DATA_DIR) / 'images'
-    
-    # Get all image files
-    image_files = []
-    if images_dir.exists():
-        for file in images_dir.iterdir():
-            if file.is_file() and file.suffix.lower() in ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp']:
-                image_files.append(file.name)
-    
-    # Shuffle for random display
-    random.shuffle(image_files)
-    
     context = {
-        'images': image_files,
-        'total_images': len(image_files),
-        'display_duration': 5000,  # 5 seconds per image
+        'playlist_url': reverse('playlist'),
+        'slide_seconds': int(getattr(settings, 'PHOTOFRAME_SLIDE_SECONDS', 5)),
+        'poll_seconds': int(getattr(settings, 'PHOTOFRAME_PLAYLIST_POLL_SECONDS', 10)),
     }
-    
     return render(request, 'display/kiosk.html', context)
+
+
+@require_safe
+def playlist_view(request):
+    try:
+        limit = int(request.GET.get('limit', '20'))
+        if not 1 <= limit <= 100:
+            raise ValueError
+        result = page(request.GET.get('after') or None, limit)
+    except ValueError:
+        response = JsonResponse({'error': 'Invalid playlist request'}, status=400)
+    else:
+        response = JsonResponse(result)
+    response['Cache-Control'] = 'no-store'
+    return response
+
+
+@require_safe
+def prepared_view(request, identity, key):
+    entry = playable().filter(id=identity, prepared_key=key).first()
+    if entry is None:
+        raise Http404
+    path = prepared_file(entry)
+    root = prepared_root()
+    if path.is_symlink() or root.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+        raise Http404
+    try:
+        response = FileResponse(path.open('rb'), content_type='image/jpeg')
+    except (FileNotFoundError, IsADirectoryError):
+        raise Http404 from None
+    response['Cache-Control'] = 'max-age=31536000, immutable'
+    return response
 
 
 @require_safe

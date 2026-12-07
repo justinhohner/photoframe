@@ -136,207 +136,162 @@
     </style>
 </head>
 <body>
-    <div class="kiosk-container">
-        {% if images %}
-            <div class="image-container">
-                {% for image in images %}
-                    <img data-src="{% url 'photo' image %}"
-                         {% if forloop.first %}src="{% url 'photo' image %}"{% endif %}
-                         alt="Photo" 
-                         class="photo-frame {% if forloop.first %}visible{% else %}hidden{% endif %}"
-                         data-image-index="{{ forloop.counter0 }}"
-                         data-image-name="{{ image }}">
-                {% endfor %}
-            </div>
-        {% else %}
-            <div class="no-images">
-                <h2>No images found</h2>
-                <p>Please download images from Google Drive first.</p>
-            </div>
-        {% endif %}
-        
+    <div class="kiosk-container" id="kiosk" data-playlist="{{ playlist_url }}"
+         data-slide-seconds="{{ slide_seconds }}" data-poll-seconds="{{ poll_seconds }}">
+        <div class="image-container">
+            <img alt="Photo" class="photo-frame hidden">
+            <img alt="Photo" class="photo-frame hidden">
+        </div>
+        <div class="no-images" id="waiting" hidden>
+            <h2>Waiting for photos</h2>
+            <p>Photos appear here as soon as the first one is ready.</p>
+        </div>
+
         <div class="controls" id="controls">
             <button class="control-btn" id="pauseBtn">Pause</button>
             <button class="control-btn" id="skipBtn">Skip</button>
             <button class="control-btn" id="hideBtn">Don't Show Again</button>
         </div>
-        
+
         <div class="status-indicator" id="statusIndicator">
             <span id="statusText">Paused</span>
         </div>
     </div>
 
     <script>
+        // Plays one page of the local playlist at a time with only the current and next image loaded.
         class PhotoFrame {
-            constructor() {
-                this.images = document.querySelectorAll('.photo-frame');
-                this.currentIndex = 0;
-                this.displayDuration = {{ display_duration }};
-                this.totalImages = {{ total_images }};
+            constructor(root) {
+                this.playlistUrl = root.dataset.playlist;
+                this.slideMs = Number(root.dataset.slideSeconds) * 1000;
+                this.pollMs = Number(root.dataset.pollSeconds) * 1000;
+                this.images = [...root.querySelectorAll('.photo-frame')];
+                this.current = 0;
+                this.queue = [];
+                this.cursor = null;
+                this.shownUrl = null;
                 this.isPaused = false;
-                this.slideshowInterval = null;
-                this.hiddenImages = new Set();
-                
+                this.timer = null;
+                this.hiddenImages = new Set(JSON.parse(localStorage.getItem('hiddenPhotos') || '[]'));
+                this.waiting = document.getElementById('waiting');
                 this.controls = document.getElementById('controls');
                 this.pauseBtn = document.getElementById('pauseBtn');
-                this.skipBtn = document.getElementById('skipBtn');
-                this.hideBtn = document.getElementById('hideBtn');
                 this.statusIndicator = document.getElementById('statusIndicator');
                 this.statusText = document.getElementById('statusText');
-                
                 this.initControls();
-                this.loadHiddenImages();
-                
-                if (this.images.length > 0) {
-                    this.startSlideshow();
-                }
+                this.advance();
             }
-            
+
+            async fetchPage() {
+                const query = new URLSearchParams({limit: '20'});
+                if (this.cursor) query.set('after', this.cursor);
+                const response = await fetch(`${this.playlistUrl}?${query}`, {cache: 'no-store'});
+                if (!response.ok) throw new Error(`Playlist request failed: ${response.status}`);
+                const page = await response.json();
+                this.cursor = page.next;
+                const urls = page.photos.map(photo => photo.url).filter(url => !this.hiddenImages.has(url));
+                this.queue.push(...urls);
+                return page.photos.length;
+            }
+
+            async nextUrl() {
+                if (this.queue.length === 0) {
+                    const listed = await this.fetchPage();
+                    // At the end of the playlist, start again from the first page.
+                    if (this.queue.length === 0 && listed > 0 && this.cursor === null) await this.fetchPage();
+                }
+                return this.queue.shift() || null;
+            }
+
+            load(image, url) {
+                return new Promise(resolve => {
+                    image.onload = () => resolve(true);
+                    image.onerror = () => resolve(false);
+                    image.src = url;
+                });
+            }
+
+            schedule(delay) {
+                clearTimeout(this.timer);
+                this.timer = setTimeout(() => this.isPaused ? this.schedule(this.slideMs) : this.advance(), delay);
+            }
+
+            async advance() {
+                let url = null;
+                try {
+                    for (let attempt = 0; attempt < 5; attempt++) {
+                        url = await this.nextUrl();
+                        if (url === null) break;
+                        const spare = this.images[1 - this.current];
+                        if (await this.load(spare, url)) {
+                            this.show(spare, url);
+                            return this.schedule(this.slideMs);
+                        }
+                        spare.removeAttribute('src');
+                    }
+                } catch (error) {
+                    console.warn(error.message);
+                }
+                if (this.shownUrl === null) this.waiting.hidden = false;
+                this.schedule(url === null ? this.pollMs : this.slideMs);
+            }
+
+            show(next, url) {
+                const previous = this.images[this.current];
+                next.classList.replace('hidden', 'visible');
+                previous.classList.replace('visible', 'hidden');
+                this.current = this.images.indexOf(next);
+                this.shownUrl = url;
+                this.waiting.hidden = true;
+                setTimeout(() => { if (previous !== this.images[this.current]) previous.removeAttribute('src'); }, 1100);
+            }
+
             initControls() {
-                // Pause/Resume button
-                this.pauseBtn.addEventListener('click', () => {
-                    this.togglePause();
-                });
-                
-                // Skip button
-                this.skipBtn.addEventListener('click', () => {
-                    this.nextImage();
-                });
-                
-                // Hide button
-                this.hideBtn.addEventListener('click', () => {
-                    this.hideCurrentImage();
-                });
-                
-                // Show controls on mouse movement
+                this.pauseBtn.addEventListener('click', () => this.togglePause());
+                document.getElementById('skipBtn').addEventListener('click', () => this.advance());
+                document.getElementById('hideBtn').addEventListener('click', () => this.hideCurrentImage());
                 let controlsTimer;
                 document.addEventListener('mousemove', () => {
-                    this.showControls();
+                    this.controls.classList.add('visible');
+                    this.statusIndicator.classList.add('visible');
+                    document.body.style.cursor = 'default';
                     clearTimeout(controlsTimer);
                     controlsTimer = setTimeout(() => {
-                        this.hideControls();
+                        this.controls.classList.remove('visible');
+                        this.statusIndicator.classList.remove('visible');
+                        document.body.style.cursor = 'none';
                     }, 3000);
                 });
             }
-            
-            showControls() {
-                this.controls.classList.add('visible');
-                this.statusIndicator.classList.add('visible');
-                document.body.style.cursor = 'default';
-            }
-            
-            hideControls() {
-                this.controls.classList.remove('visible');
-                this.statusIndicator.classList.remove('visible');
-                document.body.style.cursor = 'none';
-            }
-            
+
             togglePause() {
                 this.isPaused = !this.isPaused;
-                
-                if (this.isPaused) {
-                    this.pauseBtn.textContent = 'Resume';
-                    this.pauseBtn.classList.add('active');
-                    this.statusText.textContent = 'Paused';
-                    this.showStatus();
-                } else {
-                    this.pauseBtn.textContent = 'Pause';
-                    this.pauseBtn.classList.remove('active');
-                    this.statusText.textContent = 'Playing';
-                    this.showStatus();
-                }
+                this.pauseBtn.textContent = this.isPaused ? 'Resume' : 'Pause';
+                this.pauseBtn.classList.toggle('active', this.isPaused);
+                this.showStatus(this.isPaused ? 'Paused' : 'Playing');
             }
-            
-            showStatus() {
+
+            showStatus(text) {
+                this.statusText.textContent = text;
                 this.statusIndicator.classList.add('visible');
                 clearTimeout(this.statusTimer);
                 this.statusTimer = setTimeout(() => {
-                    if (!this.controls.classList.contains('visible')) {
-                        this.statusIndicator.classList.remove('visible');
-                    }
+                    if (!this.controls.classList.contains('visible')) this.statusIndicator.classList.remove('visible');
                 }, 2000);
             }
-            
-            startSlideshow() {
-                this.slideshowInterval = setInterval(() => {
-                    if (!this.isPaused) {
-                        this.nextImage();
-                    }
-                }, this.displayDuration);
-            }
-            
-            nextImage() {
-                // Hide current image
-                const previous = this.images[this.currentIndex];
-                previous.classList.remove('visible');
-                previous.classList.add('hidden');
-                
-                // Find next available image
-                let attempts = 0;
-                do {
-                    this.currentIndex = (this.currentIndex + 1) % this.totalImages;
-                    attempts++;
-                } while (this.hiddenImages.has(this.images[this.currentIndex].dataset.imageName) && attempts < this.totalImages);
-                
-                // Show next image
-                const next = this.images[this.currentIndex];
-                if (!next.hasAttribute('src')) {
-                    next.src = next.dataset.src;
-                }
-                setTimeout(() => {
-                    if (next === this.images[this.currentIndex]) {
-                        next.classList.remove('hidden');
-                        next.classList.add('visible');
-                    }
-                }, 100); // Small delay for smooth transition
-                setTimeout(() => {
-                    if (previous !== this.images[this.currentIndex]) {
-                        previous.removeAttribute('src');
-                    }
-                }, 1100);
-            }
-            
+
             hideCurrentImage() {
-                const currentImage = this.images[this.currentIndex];
-                const imageName = currentImage.dataset.imageName;
-                
-                this.hiddenImages.add(imageName);
-                this.saveHiddenImages();
-                
-                this.statusText.textContent = `Hidden: ${imageName}`;
-                this.showStatus();
-                
-                // Move to next image immediately
-                this.nextImage();
-            }
-            
-            saveHiddenImages() {
-                localStorage.setItem('hiddenImages', JSON.stringify([...this.hiddenImages]));
-            }
-            
-            loadHiddenImages() {
-                const saved = localStorage.getItem('hiddenImages');
-                if (saved) {
-                    this.hiddenImages = new Set(JSON.parse(saved));
-                }
+                if (this.shownUrl === null) return;
+                this.hiddenImages.add(this.shownUrl);
+                localStorage.setItem('hiddenPhotos', JSON.stringify([...this.hiddenImages]));
+                this.showStatus('Hidden');
+                this.advance();
             }
         }
-        
-        // Initialize when page loads
-        document.addEventListener('DOMContentLoaded', function() {
-            new PhotoFrame();
-        });
-        
-        // Prevent right-click context menu for kiosk mode
-        document.addEventListener('contextmenu', function(e) {
-            e.preventDefault();
-            return false;
-        });
-        
-        // Start cursor timer on page load
-        setTimeout(() => {
-            document.body.style.cursor = 'none';
-        }, 3000);
+
+        document.addEventListener('DOMContentLoaded', () => new PhotoFrame(document.getElementById('kiosk')));
+        document.addEventListener('contextmenu', event => event.preventDefault());
+        setTimeout(() => { document.body.style.cursor = 'none'; }, 3000);
     </script>
 </body>
 </html>
