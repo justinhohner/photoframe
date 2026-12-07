@@ -83,6 +83,13 @@ class CatalogueEntry(models.Model):
     parent_id = models.CharField(max_length=255, blank=True)
     available = models.BooleanField(default=True)
     state = models.CharField(max_length=16, choices=State.choices, default=State.PENDING)
+    # The prepared copy currently on disk, kept until a replacement is ready.
+    prepared_key = models.CharField(max_length=64, blank=True)
+    prepared_settings = models.CharField(max_length=64, blank=True)
+    prepared_bytes = models.BigIntegerField(null=True, blank=True)
+    error = models.CharField(max_length=255, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    retry_after = models.DateTimeField(null=True, blank=True)
     inventory_generation = models.PositiveIntegerField(default=0)
     discovered_at = models.DateTimeField(auto_now_add=True)
     content_changed_at = models.DateTimeField()

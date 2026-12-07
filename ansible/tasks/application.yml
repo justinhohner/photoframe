@@ -385,3 +385,4 @@
   notify:
     - Restart photoframe
     - Restart photoframe-sync
+    - Restart photoframe-prepare

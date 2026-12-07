@@ -65,7 +65,7 @@ def application_command(command, environment, log):
         stdout=log, stderr=subprocess.STDOUT, check=True, timeout=900)
 
 
-SERVICES = ('photoframe-sync.service', 'photoframe.service')
+SERVICES = ('photoframe-prepare.service', 'photoframe-sync.service', 'photoframe.service')
 
 
 def service(action, unit):
@@ -104,7 +104,7 @@ def activate(revision):
         maintenance = Path('/run/photoframe-maintenance')
         maintenance.touch(mode=0o644)
         maintenance.chmod(0o644)
-        # Background synchronization writes the same database, so it stops before the backup and migrations.
+        # Background workers write the same database, so they stop before the backup and migrations.
         for unit in SERVICES:
             service('stop', unit)
         with open('/var/log/photoframe-deployment.log', 'w') as log:
@@ -119,6 +119,7 @@ def activate(revision):
             for attempt in range(30):
                 if healthy():
                     service('start', 'photoframe-sync.service')
+                    service('start', 'photoframe-prepare.service')
                     maintenance.unlink()
                     return
                 time.sleep(2)

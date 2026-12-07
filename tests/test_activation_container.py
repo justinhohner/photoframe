@@ -32,6 +32,7 @@ def test_bounded_activation_with_real_systemd(tmp_path):
         environment = Environment(loader=FileSystemLoader(ROOT / 'ansible/templates'))
         (tmp_path / 'photoframe.service').write_text(environment.get_template('photoframe.service.j2').render(photoframe_platform={'workers': 1}))
         (tmp_path / 'photoframe-sync.service').write_text(environment.get_template('photoframe-sync.service.j2').render(photoframe_drive_poll_interval=1))
+        (tmp_path / 'photoframe-prepare.service').write_text(environment.get_template('photoframe-prepare.service.j2').render())
         (tmp_path / 'environment').write_text(environment.get_template('environment.j2').render(
             photoframe_credentials={'secret_key': secrets.token_urlsafe(64)}, photoframe_names=['localhost', '127.0.0.1']))
         (tmp_path / 'activation.py').write_bytes((ROOT / 'installation/activation.py').read_bytes())
@@ -46,6 +47,7 @@ USER root
 RUN apt-get update && apt-get install -y --no-install-recommends systemd-sysv python3 util-linux sudo && rm -rf /var/lib/apt/lists/*
 COPY photoframe.service /etc/systemd/system/photoframe.service
 COPY photoframe-sync.service /etc/systemd/system/photoframe-sync.service
+COPY photoframe-prepare.service /etc/systemd/system/photoframe-prepare.service
 COPY environment /etc/photoframe/environment
 COPY activation.py /usr/local/lib/photoframe-deploy/activation.py
 COPY sudoers /etc/sudoers.d/photoframe-deploy
@@ -117,6 +119,8 @@ sys.exit(status)
         assert result.returncode == 0 and result.stdout == 'active\n'
         result = execute(['/usr/bin/systemctl', 'is-active', 'photoframe-sync.service'])
         assert result.returncode == 0 and result.stdout == 'active\n'
+        result = execute(['/usr/bin/systemctl', 'is-active', 'photoframe-prepare.service'])
+        assert result.returncode == 0 and result.stdout == 'active\n'
         def polling_started(times):
             for _ in range(120):
                 log = execute(['/usr/bin/journalctl', '-u', 'photoframe-sync.service', '--no-pager', '-o', 'cat'])
@@ -160,6 +164,7 @@ class Migration(migrations.Migration):
         assert result.returncode == 0, result.stderr
         result = activate(BAD_SHA)
         assert execute(['/usr/bin/systemctl', 'is-active', 'photoframe-sync.service']).stdout == 'inactive\n'
+        assert execute(['/usr/bin/systemctl', 'is-active', 'photoframe-prepare.service']).stdout == 'inactive\n'
         assert result.returncode == 1
         assert result.stdout == ''
         assert result.stderr == 'Activation failed; inspect the protected device deployment log and maintenance state\n'

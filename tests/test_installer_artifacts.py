@@ -83,7 +83,7 @@ def test_installer_and_standalone_playbook_provision_the_sync_service():
     standalone = yaml.safe_load((ROOT / 'ansible/sync.yml').read_text())[0]
     assert standalone['become'] is True
     assert {'ansible.builtin.import_tasks': 'tasks/sync.yml', 'name': 'Run Drive synchronization in the background'} in standalone['tasks']
-    assert standalone['handlers'] == [h for h in install['handlers'] if h['name'] == 'Restart photoframe-sync']
+    assert standalone['handlers'] == [h for h in install['handlers'] if h['name'] in ('Restart photoframe-sync', 'Restart photoframe-prepare')]
     assert yaml.safe_load((ROOT / 'ansible/vars.yml').read_text())['photoframe_drive_poll_interval'] == 60
     tasks = yaml.safe_load((ROOT / 'ansible/tasks/sync.yml').read_text())
     unit = next(t['ansible.builtin.template'] for t in tasks if 'ansible.builtin.template' in t)
@@ -93,7 +93,33 @@ def test_installer_and_standalone_playbook_provision_the_sync_service():
     assert enable == {'name': 'photoframe-sync', 'enabled': True, 'state': 'started', 'daemon_reload': True}
     application = yaml.safe_load((ROOT / 'ansible/tasks/application.yml').read_text())
     pointer = next(t for t in application if t['name'] == 'Activate the committed release')
-    assert pointer['notify'] == ['Restart photoframe', 'Restart photoframe-sync']
+    assert pointer['notify'] == ['Restart photoframe', 'Restart photoframe-sync', 'Restart photoframe-prepare']
+
+
+def test_preparation_service_is_independent_unprivileged_and_lowest_priority():
+    from jinja2 import Environment, FileSystemLoader
+    text = Environment(loader=FileSystemLoader(ROOT / 'ansible/templates')).get_template('photoframe-prepare.service.j2').render()
+    unit = unit_settings(text)
+    assert unit['ExecStart'] == '/opt/photoframe/current/venv/bin/python /opt/photoframe/current/manage.py prepare_images --no-color'
+    assert (unit['User'], unit['Group'], unit['ReadWritePaths']) == ('photoframe', 'photoframe', '/var/lib/photoframe')
+    assert (unit['Nice'], unit['IOSchedulingClass'], unit['CPUSchedulingPolicy']) == ('15', 'idle', 'batch')
+    assert (unit['Restart'], unit['RestartSec'], unit['Environment']) == ('on-failure', '30', 'PYTHONUNBUFFERED=1')
+    for setting in ['NoNewPrivileges=true', 'ProtectSystem=strict', 'ProtectHome=true', 'PrivateTmp=true', 'PrivateDevices=true']:
+        assert setting in text
+    for dependency in ['Requires=', 'BindsTo=', 'PartOf=', 'kiosk', 'graphical', 'photoframe.service', 'photoframe-sync', 'MemoryMax', 'CPUQuota']:
+        assert dependency not in text
+    install = yaml.safe_load((ROOT / 'ansible/install.yml').read_text())[0]
+    assert {'name': 'Prepare display copies in the background', 'ansible.builtin.import_tasks': 'tasks/prepare.yml'} in install['tasks']
+    handlers = {handler['name']: handler['ansible.builtin.systemd_service'] for handler in install['handlers']}
+    assert handlers['Restart photoframe-prepare'] == {'name': 'photoframe-prepare', 'daemon_reload': True, 'state': 'restarted'}
+    standalone = yaml.safe_load((ROOT / 'ansible/sync.yml').read_text())[0]
+    assert {'name': 'Prepare display copies in the background', 'ansible.builtin.import_tasks': 'tasks/prepare.yml'} in standalone['tasks']
+    tasks = yaml.safe_load((ROOT / 'ansible/tasks/prepare.yml').read_text())
+    assert next(t['ansible.builtin.template'] for t in tasks if 'ansible.builtin.template' in t) == {
+        'src': 'photoframe-prepare.service.j2', 'dest': '/etc/systemd/system/photoframe-prepare.service',
+        'owner': 'root', 'group': 'root', 'mode': '0644'}
+    assert next(t['ansible.builtin.systemd_service'] for t in tasks if 'ansible.builtin.systemd_service' in t) == {
+        'name': 'photoframe-prepare', 'enabled': True, 'state': 'started', 'daemon_reload': True}
 
 
 @pytest.mark.parametrize('playbook', ['install.yml', 'sync.yml'])
