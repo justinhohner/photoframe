@@ -1,7 +1,9 @@
 # ABOUTME: Selects Google Drive connections explicitly for management commands.
 # ABOUTME: Skips inactive connections and rejects unknown or inactive explicit selections.
 from django.core.management.base import CommandError
+from google.auth.exceptions import RefreshError
 from googleapiclient.errors import HttpError
+from httplib2.error import ServerNotFoundError
 
 from sites.models import GoogleDriveConfig
 
@@ -21,8 +23,14 @@ def selected_configurations(connection_id=None):
 
 def describe(error):
     """A short failure description without URLs, tokens or remote error bodies."""
+    if isinstance(error, RefreshError):
+        return 'Drive sign-in expired or was revoked; authenticate this connection again'
     if isinstance(error, HttpError):
+        if error.resp.status in (403, 404):
+            return f'Drive folder is missing or no longer shared (HTTP {error.resp.status})'
         return f'Drive request failed with HTTP {error.resp.status}'
+    if isinstance(error, (ServerNotFoundError, OSError)):
+        return 'Drive is unreachable; check the network connection'
     if isinstance(error, ValueError):
         return str(error).splitlines()[0][:200]
     return f'{type(error).__name__} during synchronization'

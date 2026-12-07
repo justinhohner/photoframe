@@ -68,6 +68,12 @@
         argv: [/usr/bin/python3, -m, venv, '{{ photoframe_release }}/venv']
         creates: '{{ photoframe_release }}/venv/bin/pip'
 
+    - name: Install the private management command launcher
+      ansible.builtin.copy:
+        src: '{{ playbook_dir }}/../installation/management.py'
+        dest: '{{ photoframe_release }}/management.py'
+        mode: '0644'
+
     - name: Transfer reviewed pip lock
       ansible.builtin.copy:
         src: files/pip.txt

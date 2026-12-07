@@ -1,4 +1,5 @@
 from django.contrib import admin, messages
+from django.contrib.humanize.templatetags.humanize import naturaltime
 from django.utils.html import format_html
 from .credentials import credential_status
 from .models import SiteConnection, GoogleDriveConfig
@@ -13,7 +14,7 @@ class GoogleDriveConfigInline(admin.StackedInline):
 @admin.register(GoogleDriveConfig)
 class GoogleDriveConfigAdmin(admin.ModelAdmin):
     change_form_template = 'admin/sites/googledriveconfig_change_form.html'
-    list_display = ['site_connection', 'folder_id', 'include_subfolders', 'auth_status']
+    list_display = ['site_connection', 'folder_id', 'include_subfolders', 'auth_status', 'sync_status']
     readonly_fields = ['auth_status', 'test_connection_button']
     
     def auth_status(self, obj):
@@ -23,6 +24,18 @@ class GoogleDriveConfigAdmin(admin.ModelAdmin):
             return format_html('<span style="color: {};">✓ {}</span>', 'green', status)
         return format_html('<span style="color: {};">✗ {}</span>', 'red', status)
     auth_status.short_description = 'Authentication Status'
+
+    def sync_status(self, obj):
+        """Last successful catalogue synchronization, or the current sanitized failure"""
+        from .models import CatalogueSync
+        sync = CatalogueSync.objects.filter(connection_id=obj.site_connection_id).first()
+        if sync and sync.failure_count:
+            return format_html('<span style="color: {};">✗ Failing: {} (retry {})</span>', 'red',
+                               sync.last_error, naturaltime(sync.retry_after))
+        if sync and sync.last_success_at:
+            return format_html('✓ Synchronized {}', naturaltime(sync.last_success_at))
+        return 'Never synchronized'
+    sync_status.short_description = 'Drive Sync'
     
     def test_connection_button(self, obj):
         """Add test connection button"""

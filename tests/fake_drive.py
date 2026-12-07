@@ -1,5 +1,5 @@
 # ABOUTME: Serves a stateful Drive v3 subset over real HTTP for catalogue tests.
-# ABOUTME: Supports paginated folder listings, the changes feed and request accounting.
+# ABOUTME: Supports paginated listings, the changes feed, injected failures and request accounting.
 import itertools
 import json
 import re
@@ -22,6 +22,9 @@ class FakeDrive:
         self.downloads = 0
         self.page_sizes = []
         self.fail_listing_at = None
+        self.fail_changes_at = None
+        self.missing_folders = set()
+        self.reject_tokens_below = 0
         self.on_listing = None
         self.lock = threading.RLock()
         self._checksums = itertools.count(1)
@@ -72,6 +75,11 @@ class FakeDrive:
             if path.endswith('/changes/startPageToken'):
                 return 200, {'startPageToken': str(len(self.log))}
             if path.endswith('/changes'):
+                number = sum(1 for path, _ in self.requests if path.endswith('/changes'))
+                if number == self.fail_changes_at:
+                    return 500, {'error': {'code': 500, 'message': 'Backend error'}}
+                if int(query['pageToken'][0]) < self.reject_tokens_below:
+                    return 400, {'error': {'code': 400, 'message': 'Invalid Value'}}
                 return 200, self._changes(query)
             if path.endswith('/files'):
                 return self._list(query)
@@ -85,6 +93,8 @@ class FakeDrive:
             self.on_listing(number, query)
         match = re.fullmatch(r"'([A-Za-z0-9_-]+)' in parents and trashed = false", query['q'][0])
         parent = match.group(1)
+        if parent in self.missing_folders:
+            return 404, {'error': {'code': 404, 'message': 'File not found: ' + parent}}
         size = int(query.get('pageSize', ['100'])[0])
         self.page_sizes.append(size)
         start = int(query.get('pageToken', ['0'])[0])

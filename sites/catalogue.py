@@ -23,19 +23,23 @@ def synchronize_catalogue(connection, service):
         raise ValueError('Invalid Drive folder ID')
     sync, _ = CatalogueSync.objects.get_or_create(connection=connection)
     if sync.inventory_state == CatalogueSync.Inventory.NONE:
-        # Take the change cursor before listing, so changes made during the inventory are replayed.
-        token = service.start_page_token()
-        with transaction.atomic():
-            sync.change_token = token
-            CatalogueFolder.objects.update_or_create(
-                connection=connection, drive_id=config.folder_id,
-                defaults={'name': '', 'parent_id': '', 'available': True})
-            _begin_inventory(sync, [config.folder_id], full=True)
+        _begin_full_inventory(sync, service, config)
     while True:
         _run_inventory(sync, service, config)
         _apply_changes(sync, service, config)
         if not sync.folder_queue:
             return sync
+
+
+def _begin_full_inventory(sync, service, config):
+    # Take the change cursor before listing, so changes made during the inventory are replayed.
+    token = service.start_page_token()
+    with transaction.atomic():
+        sync.change_token = token
+        CatalogueFolder.objects.update_or_create(
+            connection=sync.connection, drive_id=config.folder_id,
+            defaults={'name': '', 'parent_id': '', 'available': True})
+        _begin_inventory(sync, [config.folder_id], full=True)
 
 
 def catalogue_statistics(connection=None):
@@ -129,7 +133,14 @@ def _run_inventory(sync, service, config):
 def _apply_changes(sync, service, config):
     connection = sync.connection
     while True:
-        response = service.list_changes(sync.change_token, _page_size())
+        try:
+            response = service.list_changes(sync.change_token, _page_size())
+        except HttpError as error:
+            if error.resp.status not in (400, 410):
+                raise
+            # The saved cursor is no longer valid: a fresh full inventory reconciles what was missed.
+            _begin_full_inventory(sync, service, config)
+            return
         with transaction.atomic():
             reachable = _reachable(connection, config)
             moved_in = set()

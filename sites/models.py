@@ -42,6 +42,11 @@ class CatalogueSync(models.Model):
     page_token = models.CharField(max_length=1024, blank=True)
     inventory_completed_at = models.DateTimeField(null=True, blank=True)
     changes_applied_at = models.DateTimeField(null=True, blank=True)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+    last_failure_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=255, blank=True)
+    failure_count = models.PositiveIntegerField(default=0)
+    retry_after = models.DateTimeField(null=True, blank=True)
 
 
 class CatalogueFolder(models.Model):
