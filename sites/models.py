@@ -22,3 +22,67 @@ class GoogleDriveConfig(models.Model):
 
     def __str__(self):
         return f"Google Drive config for {self.site_connection.name}"
+
+
+class CatalogueSync(models.Model):
+    """Per-connection Drive change cursor and resumable inventory progress."""
+
+    class Inventory(models.TextChoices):
+        NONE = 'none', 'Not started'
+        RUNNING = 'running', 'Running'
+        COMPLETE = 'complete', 'Complete'
+
+    connection = models.OneToOneField(SiteConnection, on_delete=models.CASCADE, related_name='catalogue_sync')
+    change_token = models.CharField(max_length=255, blank=True)
+    inventory_state = models.CharField(max_length=16, choices=Inventory.choices, default=Inventory.NONE)
+    inventory_generation = models.PositiveIntegerField(default=0)
+    full_inventory = models.BooleanField(default=False)
+    folder_queue = models.JSONField(default=list)
+    page_token = models.CharField(max_length=1024, blank=True)
+    inventory_completed_at = models.DateTimeField(null=True, blank=True)
+    changes_applied_at = models.DateTimeField(null=True, blank=True)
+
+
+class CatalogueFolder(models.Model):
+    """A Drive folder seen inside or near a connection's selected folder tree."""
+
+    connection = models.ForeignKey(SiteConnection, on_delete=models.CASCADE, related_name='catalogue_folders')
+    drive_id = models.CharField(max_length=255)
+    name = models.TextField()
+    parent_id = models.CharField(max_length=255, blank=True)
+    available = models.BooleanField(default=True)
+    inventory_generation = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['connection', 'drive_id'], name='unique_catalogue_folder')]
+
+
+class CatalogueEntry(models.Model):
+    """Remote image metadata, identified by connection and Drive file ID rather than filename."""
+
+    class State(models.TextChoices):
+        PENDING = 'pending', 'Pending preparation'
+        READY = 'ready', 'Ready'
+        FAILED = 'failed', 'Failed'
+
+    connection = models.ForeignKey(SiteConnection, on_delete=models.CASCADE, related_name='catalogue_entries')
+    drive_id = models.CharField(max_length=255)
+    name = models.TextField()
+    mime_type = models.CharField(max_length=100)
+    content_version = models.CharField(max_length=255, blank=True)
+    size = models.BigIntegerField(null=True, blank=True)
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
+    rotation = models.SmallIntegerField(null=True, blank=True)
+    parent_id = models.CharField(max_length=255, blank=True)
+    available = models.BooleanField(default=True)
+    state = models.CharField(max_length=16, choices=State.choices, default=State.PENDING)
+    inventory_generation = models.PositiveIntegerField(default=0)
+    discovered_at = models.DateTimeField(auto_now_add=True)
+    content_changed_at = models.DateTimeField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['connection', 'drive_id'], name='unique_catalogue_entry')]
+        indexes = [models.Index(fields=['connection', 'available', 'state'], name='catalogue_work'),
+                   models.Index(fields=['connection', 'parent_id'], name='catalogue_parent')]

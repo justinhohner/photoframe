@@ -10,6 +10,8 @@ from sites.credentials import load_token, save_token, save_private_file, validat
 
 class GoogleDriveService:
     SCOPES = ['https://www.googleapis.com/auth/drive.readonly']
+    CATALOGUE_FIELDS = ('id,name,mimeType,md5Checksum,headRevisionId,size,parents,trashed,'
+                        'imageMediaMetadata(width,height,rotation)')
     
     def __init__(self, credentials_file=None):
         self.credentials_file = credentials_file
@@ -82,6 +84,27 @@ class GoogleDriveService:
         
         return files
     
+    def start_page_token(self):
+        response = self.service.changes().getStartPageToken(supportsAllDrives=True).execute()
+        return response['startPageToken']
+
+    def list_children(self, folder_id, page_token=None, page_size=100):
+        """One page of a folder's non-trashed children, metadata only."""
+        return self.service.files().list(
+            q=f"'{folder_id}' in parents and trashed = false",
+            fields=f'nextPageToken,files({self.CATALOGUE_FIELDS})',
+            pageSize=page_size, pageToken=page_token,
+            supportsAllDrives=True, includeItemsFromAllDrives=True,
+        ).execute()
+
+    def list_changes(self, page_token, page_size=100):
+        """One page of the Drive changes feed, metadata only."""
+        return self.service.changes().list(
+            pageToken=page_token, pageSize=page_size,
+            fields=f'nextPageToken,newStartPageToken,changes(fileId,removed,file({self.CATALOGUE_FIELDS}))',
+            supportsAllDrives=True, includeItemsFromAllDrives=True,
+        ).execute()
+
     def download_file(self, file_id, local_path):
         local_path = Path(local_path)
         cache_dir = Path(settings.DATA_DIR) / 'images'
