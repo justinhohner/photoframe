@@ -65,10 +65,13 @@ def application_command(command, environment, log):
         stdout=log, stderr=subprocess.STDOUT, check=True, timeout=900)
 
 
-def service(action):
-    subprocess.run(['/usr/bin/systemctl', action, 'photoframe.service'],
+SERVICES = ('photoframe-sync.service', 'photoframe.service')
+
+
+def service(action, unit):
+    subprocess.run(['/usr/bin/systemctl', action, unit],
         env={'PATH': '/usr/bin:/bin'}, stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=60)
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=120)
 
 
 def healthy(socket_path='/run/photoframe/gunicorn.sock'):
@@ -101,7 +104,9 @@ def activate(revision):
         maintenance = Path('/run/photoframe-maintenance')
         maintenance.touch(mode=0o644)
         maintenance.chmod(0o644)
-        service('stop')
+        # Background synchronization writes the same database, so it stops before the backup and migrations.
+        for unit in SERVICES:
+            service('stop', unit)
         with open('/var/log/photoframe-deployment.log', 'w') as log:
             application_command(['/usr/bin/python3', '-I', '-c', BACKUP_CODE,
                 '/var/lib/photoframe', revision], environment, log)
@@ -110,13 +115,14 @@ def activate(revision):
                     ['migrate', '--noinput'], ['collectstatic', '--noinput']]:
                 application_command([python, str(release / 'manage.py')] + arguments, environment, log)
             activate_pointer('/opt/photoframe/current', release)
-            service('start')
+            service('start', 'photoframe.service')
             for attempt in range(30):
                 if healthy():
+                    service('start', 'photoframe-sync.service')
                     maintenance.unlink()
                     return
                 time.sleep(2)
-            service('stop')
+            service('stop', 'photoframe.service')
             raise RuntimeError('Application health check failed; maintenance remains enabled')
 
 

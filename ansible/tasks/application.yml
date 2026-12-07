@@ -382,4 +382,6 @@
     state: link
     owner: root
     group: root
-  notify: Restart photoframe
+  notify:
+    - Restart photoframe
+    - Restart photoframe-sync

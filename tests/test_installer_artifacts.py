@@ -42,6 +42,67 @@ def test_service_uses_unix_socket_and_unprivileged_identity():
     assert 'NoNewPrivileges=true' in template
 
 
+def render_sync_unit(interval=60):
+    from jinja2 import Environment, FileSystemLoader
+    environment = Environment(loader=FileSystemLoader(ROOT / 'ansible/templates'))
+    return environment.get_template('photoframe-sync.service.j2').render(photoframe_drive_poll_interval=interval)
+
+
+def unit_settings(text):
+    return dict(line.split('=', 1) for line in text.splitlines() if '=' in line and not line.startswith('#'))
+
+
+def test_sync_service_is_independent_unprivileged_and_low_priority():
+    unit = unit_settings(render_sync_unit(45))
+    assert unit['ExecStart'] == '/opt/photoframe/current/venv/bin/python /opt/photoframe/current/manage.py poll_drive --interval 45 --no-color'
+    assert (unit['User'], unit['Group']) == ('photoframe', 'photoframe')
+    assert unit['EnvironmentFile'] == '/etc/photoframe/environment'
+    assert unit['ReadWritePaths'] == '/var/lib/photoframe'
+    assert (unit['Nice'], unit['IOSchedulingClass'], unit['CPUSchedulingPolicy']) == ('10', 'idle', 'batch')
+    assert (unit['Restart'], unit['RestartSec']) == ('on-failure', '30')
+    assert unit['KillSignal'] == 'SIGTERM'
+    assert unit['Environment'] == 'PYTHONUNBUFFERED=1'
+    assert unit['WantedBy'] == 'multi-user.target'
+    for setting in ['NoNewPrivileges=true', 'ProtectSystem=strict', 'ProtectHome=true', 'PrivateTmp=true', 'PrivateDevices=true']:
+        assert setting in render_sync_unit()
+    text = render_sync_unit()
+    for dependency in ['Requires=', 'BindsTo=', 'PartOf=', 'kiosk', 'graphical', 'photoframe.service', 'MemoryMax', 'CPUQuota']:
+        assert dependency not in text
+
+
+def test_application_service_does_not_depend_on_sync():
+    template = (ROOT / 'ansible/templates/photoframe.service.j2').read_text()
+    assert 'photoframe-sync' not in template
+
+
+def test_installer_and_standalone_playbook_provision_the_sync_service():
+    install = yaml.safe_load((ROOT / 'ansible/install.yml').read_text())[0]
+    assert {'name': 'Run Drive synchronization in the background', 'ansible.builtin.import_tasks': 'tasks/sync.yml'} in install['tasks']
+    handlers = {handler['name']: handler['ansible.builtin.systemd_service'] for handler in install['handlers']}
+    assert handlers['Restart photoframe-sync'] == {'name': 'photoframe-sync', 'daemon_reload': True, 'state': 'restarted'}
+    standalone = yaml.safe_load((ROOT / 'ansible/sync.yml').read_text())[0]
+    assert standalone['become'] is True
+    assert {'ansible.builtin.import_tasks': 'tasks/sync.yml', 'name': 'Run Drive synchronization in the background'} in standalone['tasks']
+    assert standalone['handlers'] == [h for h in install['handlers'] if h['name'] == 'Restart photoframe-sync']
+    assert yaml.safe_load((ROOT / 'ansible/vars.yml').read_text())['photoframe_drive_poll_interval'] == 60
+    tasks = yaml.safe_load((ROOT / 'ansible/tasks/sync.yml').read_text())
+    unit = next(t['ansible.builtin.template'] for t in tasks if 'ansible.builtin.template' in t)
+    assert unit == {'src': 'photoframe-sync.service.j2', 'dest': '/etc/systemd/system/photoframe-sync.service',
+                    'owner': 'root', 'group': 'root', 'mode': '0644'}
+    enable = next(t['ansible.builtin.systemd_service'] for t in tasks if 'ansible.builtin.systemd_service' in t)
+    assert enable == {'name': 'photoframe-sync', 'enabled': True, 'state': 'started', 'daemon_reload': True}
+    application = yaml.safe_load((ROOT / 'ansible/tasks/application.yml').read_text())
+    pointer = next(t for t in application if t['name'] == 'Activate the committed release')
+    assert pointer['notify'] == ['Restart photoframe', 'Restart photoframe-sync']
+
+
+@pytest.mark.parametrize('playbook', ['install.yml', 'sync.yml'])
+def test_sync_playbooks_pass_syntax_check(playbook):
+    result = subprocess.run([str(Path(sys.executable).with_name('ansible-playbook')), '-i', str(ROOT / 'ansible/inventory.yml'),
+        str(ROOT / 'ansible' / playbook), '--syntax-check'], capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
 def assert_expected_controller_output(stderr):
     if stderr:
         assert re.fullmatch(

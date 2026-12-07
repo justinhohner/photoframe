@@ -1,0 +1,17 @@
+# ABOUTME: Adds the background Drive synchronization service to an already installed device.
+# ABOUTME: Changes only the sync unit; application releases arrive through automatic delivery.
+- name: Run Drive synchronization as a service
+  hosts: photoframes
+  gather_facts: false
+  become: true
+  vars_files:
+    - vars.yml
+  tasks:
+    - name: Run Drive synchronization in the background
+      ansible.builtin.import_tasks: tasks/sync.yml
+  handlers:
+    - name: Restart photoframe-sync
+      ansible.builtin.systemd_service:
+        name: photoframe-sync
+        daemon_reload: true
+        state: restarted

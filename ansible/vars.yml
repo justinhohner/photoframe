@@ -7,3 +7,4 @@ photoframe_revision: HEAD
 photoframe_update_os: true
 photoframe_extra_hostnames: []
 photoframe_manage_credentials: true
+photoframe_drive_poll_interval: 60

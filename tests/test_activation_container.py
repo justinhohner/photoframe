@@ -31,6 +31,7 @@ def test_bounded_activation_with_real_systemd(tmp_path):
     try:
         environment = Environment(loader=FileSystemLoader(ROOT / 'ansible/templates'))
         (tmp_path / 'photoframe.service').write_text(environment.get_template('photoframe.service.j2').render(photoframe_platform={'workers': 1}))
+        (tmp_path / 'photoframe-sync.service').write_text(environment.get_template('photoframe-sync.service.j2').render(photoframe_drive_poll_interval=1))
         (tmp_path / 'environment').write_text(environment.get_template('environment.j2').render(
             photoframe_credentials={'secret_key': secrets.token_urlsafe(64)}, photoframe_names=['localhost', '127.0.0.1']))
         (tmp_path / 'activation.py').write_bytes((ROOT / 'installation/activation.py').read_bytes())
@@ -44,6 +45,7 @@ FROM ${PHOTOFRAME_IMAGE}
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends systemd-sysv python3 util-linux sudo && rm -rf /var/lib/apt/lists/*
 COPY photoframe.service /etc/systemd/system/photoframe.service
+COPY photoframe-sync.service /etc/systemd/system/photoframe-sync.service
 COPY environment /etc/photoframe/environment
 COPY activation.py /usr/local/lib/photoframe-deploy/activation.py
 COPY sudoers /etc/sudoers.d/photoframe-deploy
@@ -113,6 +115,27 @@ sys.exit(status)
         assert result.stderr == ''
         result = execute(['/usr/bin/systemctl', 'is-active', 'photoframe.service'])
         assert result.returncode == 0 and result.stdout == 'active\n'
+        result = execute(['/usr/bin/systemctl', 'is-active', 'photoframe-sync.service'])
+        assert result.returncode == 0 and result.stdout == 'active\n'
+        def polling_started(times):
+            for _ in range(120):
+                log = execute(['/usr/bin/journalctl', '-u', 'photoframe-sync.service', '--no-pager', '-o', 'cat'])
+                if log.stdout.count('Polling Drive every 1 seconds') >= times:
+                    return
+                time.sleep(0.5)
+            pytest.fail('Synchronization service did not start polling: ' + log.stdout)
+        polling_started(1)
+        first = execute(['/usr/bin/systemctl', 'show', '--property=MainPID', '--value', 'photoframe-sync.service']).stdout.strip()
+        assert execute(['/usr/bin/systemctl', 'kill', '--signal=SIGKILL', 'photoframe-sync.service']).returncode == 0
+        for _ in range(120):
+            current = execute(['/usr/bin/systemctl', 'show', '--property=MainPID', '--value', 'photoframe-sync.service']).stdout.strip()
+            if current not in ('0', first) and execute(['/usr/bin/systemctl', 'is-active', 'photoframe-sync.service']).stdout == 'active\n':
+                break
+            time.sleep(0.5)
+        else:
+            pytest.fail('Synchronization service did not restart after being killed')
+        polling_started(2)
+        assert execute(['/usr/bin/systemctl', 'is-active', 'photoframe.service']).stdout == 'active\n'
         result = execute(['/usr/bin/python3', '-c',
             'from pathlib import Path; assert not Path("/run/photoframe-maintenance").exists(); '
             'assert Path("/opt/photoframe/current").resolve().name == "' + SHA + '"'])
@@ -136,6 +159,7 @@ class Migration(migrations.Migration):
             'from pathlib import Path; Path(' + repr('/var/lib/photoframe-releases/' + BAD_SHA + '/sites/migrations/9999_reject.py') + ').write_text(' + repr(migration) + ')'])
         assert result.returncode == 0, result.stderr
         result = activate(BAD_SHA)
+        assert execute(['/usr/bin/systemctl', 'is-active', 'photoframe-sync.service']).stdout == 'inactive\n'
         assert result.returncode == 1
         assert result.stdout == ''
         assert result.stderr == 'Activation failed; inspect the protected device deployment log and maintenance state\n'

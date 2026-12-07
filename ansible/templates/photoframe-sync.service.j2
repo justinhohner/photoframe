@@ -1,0 +1,30 @@
+# ABOUTME: Polls Drive for catalogue changes in the background as the unprivileged application user.
+# ABOUTME: Runs below playback priority and never depends on the display or the web application.
+[Unit]
+Description=Photo frame Drive synchronization
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=photoframe
+Group=photoframe
+WorkingDirectory=/opt/photoframe/current
+EnvironmentFile=/etc/photoframe/environment
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/photoframe/current/venv/bin/python /opt/photoframe/current/manage.py poll_drive --interval {{ photoframe_drive_poll_interval }} --no-color
+KillSignal=SIGTERM
+Restart=on-failure
+RestartSec=30
+Nice=10
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/photoframe
+
+[Install]
+WantedBy=multi-user.target
