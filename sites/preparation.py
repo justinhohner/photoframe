@@ -13,7 +13,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Avg, Q, Sum
+from django.db.models import Avg, F, Q, Sum
 from django.utils import timezone
 from googleapiclient.errors import HttpError
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -176,6 +176,35 @@ def _admission(entry, current):
     return ''
 
 
+def evict(now=None):
+    """Remove the least recently shown copies until the cache is within budget.
+
+    Copies that playback is showing or preloading stay. Returns how many copies were removed.
+    """
+    now = now or timezone.now()
+    budget = options()['cache_bytes']
+    published = CatalogueEntry.objects.exclude(prepared_key='')
+    used = published.aggregate(total=Sum('prepared_bytes'))['total'] or 0
+    removed = 0
+    if used <= budget:
+        return 0
+    unprotected = Q(protected_until__isnull=True) | Q(protected_until__lte=now)
+    candidates = published.filter(unprotected).order_by(F('last_shown_at').asc(nulls_first=True), 'id')
+    for entry in candidates.iterator():
+        if used <= budget:
+            break
+        path = prepared_file(entry)
+        # One conditional update, so a photo playback protects in the meantime is never removed.
+        changed = CatalogueEntry.objects.filter(pk=entry.pk, prepared_key=entry.prepared_key).filter(unprotected).update(
+            prepared_key='', prepared_settings='', prepared_bytes=None, state=CatalogueEntry.State.EVICTED,
+            updated_at=timezone.now())
+        if changed:
+            path.unlink(missing_ok=True)
+            used -= entry.prepared_bytes or 0
+            removed += 1
+    return removed
+
+
 def _retry_delay(attempts):
     base = float(getattr(settings, 'PHOTOFRAME_PREPARATION_RETRY_SECONDS', 60))
     limit = float(getattr(settings, 'PHOTOFRAME_PREPARATION_RETRY_LIMIT_SECONDS', 6 * 3600))
@@ -189,6 +218,7 @@ def prepare_next(service_factory, now=None):
             return Outcome('busy')
         now = now or timezone.now()
         current = options()
+        evict(now)
         entry = _candidates(current, now).select_related('connection').first()
         if entry is None:
             return Outcome('idle')

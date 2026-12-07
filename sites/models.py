@@ -70,6 +70,7 @@ class CatalogueEntry(models.Model):
         PENDING = 'pending', 'Pending preparation'
         READY = 'ready', 'Ready'
         FAILED = 'failed', 'Failed'
+        EVICTED = 'evicted', 'Evicted from the cache'
 
     connection = models.ForeignKey(SiteConnection, on_delete=models.CASCADE, related_name='catalogue_entries')
     drive_id = models.CharField(max_length=255)
@@ -90,6 +91,9 @@ class CatalogueEntry(models.Model):
     error = models.CharField(max_length=255, blank=True)
     attempts = models.PositiveIntegerField(default=0)
     retry_after = models.DateTimeField(null=True, blank=True)
+    # Playback marks the photo it shows and the one it preloads; eviction skips them until this passes.
+    last_shown_at = models.DateTimeField(null=True, blank=True)
+    protected_until = models.DateTimeField(null=True, blank=True)
     inventory_generation = models.PositiveIntegerField(default=0)
     discovered_at = models.DateTimeField(auto_now_add=True)
     content_changed_at = models.DateTimeField()

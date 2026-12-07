@@ -260,7 +260,8 @@ def _store_entries(connection, files, generation):
             continue
         changed = False
         if values['content_version'] != entry.content_version:
-            entry.state = CatalogueEntry.State.PENDING
+            if entry.state != CatalogueEntry.State.EVICTED:
+                entry.state = CatalogueEntry.State.PENDING
             entry.content_changed_at = now
             entry.error, entry.attempts, entry.retry_after = '', 0, None
             changed = True
