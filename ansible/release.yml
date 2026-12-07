@@ -116,13 +116,15 @@
 
     - name: Mark verified native installation
       ansible.builtin.copy:
-        content: '{{ photoframe_wheel_lock }}{{ "\n" }}'
+        content: |
+          {{ photoframe_wheel_lock }}
         dest: '{{ photoframe_release }}/.native-installed'
         mode: '0644'
 
     - name: Mark the staged release ready
       ansible.builtin.copy:
-        content: '{{ photoframe_revision }}{{ "\n" }}'
+        content: |
+          {{ photoframe_revision }}
         dest: '{{ photoframe_release }}/.ready'
         mode: '0644'
 

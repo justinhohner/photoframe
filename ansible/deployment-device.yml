@@ -46,7 +46,8 @@
 
     - name: Authorize only the separate server2 deployment key
       ansible.builtin.copy:
-        content: 'restrict,from="192.168.1.179,100.115.94.1" {{ deployment_public_key }}{{ "\n" }}'
+        content: |
+          restrict,from="192.168.1.179,100.115.94.1" {{ deployment_public_key }}
         dest: /var/lib/photoframe-deploy/.ssh/authorized_keys
         owner: photoframe-deploy
         group: photoframe-deploy
@@ -78,7 +79,8 @@
 
     - name: Grant only isolated execution of the bounded activation helper
       ansible.builtin.copy:
-        content: 'photoframe-deploy ALL=(root) NOPASSWD: /usr/bin/python3 ^-I /usr/local/lib/photoframe-deploy/activation[.]py [0-9a-f]{40}${{ "\n" }}'
+        content: |
+          photoframe-deploy ALL=(root) NOPASSWD: /usr/bin/python3 ^-I /usr/local/lib/photoframe-deploy/activation[.]py [0-9a-f]{40}$
         dest: /etc/sudoers.d/photoframe-deploy
         owner: root
         group: root
