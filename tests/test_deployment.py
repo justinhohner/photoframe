@@ -103,7 +103,7 @@ def test_provision_admin_applies_password_validation():
 def test_commands_report_missing_configuration(name):
     output = StringIO()
     call_command(name, stdout=output)
-    assert output.getvalue().strip() == 'No Google Drive configuration found'
+    assert output.getvalue().strip() == 'No active Google Drive connections'
 
 
 @pytest.mark.parametrize('name', ['download_images', 'test_drive'])
@@ -113,9 +113,10 @@ def test_commands_report_missing_credentials(name, tmp_path, settings):
     settings.BASE_DIR = tmp_path
     connection = SiteConnection.objects.create(name='Frame', site_type='google_drive')
     GoogleDriveConfig.objects.create(site_connection=connection, folder_id='folder')
-    output = StringIO()
-    call_command(name, stdout=output)
-    assert output.getvalue().strip() == 'Error: Credentials file not found'
+    errors = StringIO()
+    with pytest.raises(CommandError, match='failed for 1 connection'):
+        call_command(name, stderr=errors)
+    assert errors.getvalue().strip() == 'Frame: Credentials file not found'
 
 
 @pytest.mark.parametrize('value', ['true', 'false', '', 'disabled', 'typo'])

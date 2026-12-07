@@ -22,6 +22,6 @@ def test_admin_configuration_page(admin_client, tmp_path, settings):
     response = admin_client.get(f'/admin/sites/googledriveconfig/{config.pk}/change/')
     assert response.status_code == 200
     html = response.content.decode()
-    assert 'Not Authenticated' in html
+    assert 'Not authenticated' in html
     assert 'test-connection' in html
     assert 'innerHTML' not in html

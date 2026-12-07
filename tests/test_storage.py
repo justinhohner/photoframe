@@ -64,32 +64,40 @@ def test_token_rejects_invalid_data(tmp_path, content):
         load_token(path)
 
 
-def test_pickle_token_is_never_loaded(tmp_path, settings):
-    settings.BASE_DIR = tmp_path
-    data = tmp_path / 'data'
-    data.mkdir()
-    (data / 'token.pickle').write_bytes(b'not a trusted pickle')
+@pytest.fixture
+def config(db):
+    from sites.models import GoogleDriveConfig, SiteConnection
+    connection = SiteConnection.objects.create(name='Frame', site_type='google_drive')
+    return GoogleDriveConfig.objects.create(site_connection=connection, folder_id='folder')
+
+
+def test_pickle_token_is_never_loaded(config, settings):
+    from sites.credentials import connection_directory
+    directory = connection_directory(config.site_connection_id)
+    directory.mkdir(parents=True)
+    (directory / 'token.pickle').write_bytes(b'not a trusted pickle')
+    (settings.DATA_DIR / 'token.pickle').write_bytes(b'not a trusted pickle')
     with pytest.raises(ValueError, match='Credentials file not found'):
-        GoogleDriveService()
+        GoogleDriveService(config)
 
 
-def test_service_loads_json_token_without_network(tmp_path, settings):
-    from sites.credentials import save_token
+def test_service_loads_json_token_without_network(config, tmp_path, settings):
+    from sites.credentials import save_token, token_path
     settings.BASE_DIR = tmp_path
     token = Credentials(token='access', refresh_token='refresh', client_id='client',
         client_secret='secret', token_uri='https://oauth2.googleapis.com/token',
         expiry=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=1))
-    save_token(tmp_path / 'data' / 'token.json', token)
-    service = GoogleDriveService()
+    save_token(token_path(config.site_connection_id), token)
+    service = GoogleDriveService(config)
     assert service.service is not None
 
 
-def test_service_rejects_invalid_client_configuration(tmp_path, settings):
+def test_service_rejects_invalid_client_configuration(config, tmp_path, settings):
+    from sites.credentials import client_path, save_private_file
     settings.BASE_DIR = tmp_path
-    path = tmp_path / 'credentials.json'
-    path.write_text('{}')
+    save_private_file(client_path(config.site_connection_id), b'{}')
     with pytest.raises(ValueError, match='installed-application OAuth client'):
-        GoogleDriveService(str(path))
+        GoogleDriveService(config)
 
 
 @pytest.mark.parametrize('field', ['auth_uri', 'token_uri'])

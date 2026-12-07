@@ -6,6 +6,7 @@ import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from google.oauth2.credentials import Credentials
 
 from sites.credentials import save_token
@@ -35,14 +36,20 @@ def test_kiosk_reads_installed_photo_directory(client, settings, tmp_path):
     assert b''.join(response.streaming_content) == b'photo'
 
 
+@pytest.mark.django_db
 def test_service_reads_installed_token_directory(settings, tmp_path):
+    from sites.credentials import token_path
+    from sites.models import GoogleDriveConfig, SiteConnection
+    connection = SiteConnection.objects.create(name='Frame', site_type='google_drive')
+    config = GoogleDriveConfig.objects.create(site_connection=connection, folder_id='folder')
     settings.BASE_DIR = tmp_path / 'code'
     settings.DATA_DIR = tmp_path / 'state'
     credentials = Credentials(token='access', refresh_token='refresh', client_id='client',
         client_secret='secret', token_uri='https://oauth2.googleapis.com/token',
         expiry=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=1))
-    save_token(settings.DATA_DIR / 'token.json', credentials)
-    assert GoogleDriveService().service is not None
+    save_token(token_path(connection.id), credentials)
+    assert token_path(connection.id).is_relative_to(settings.DATA_DIR)
+    assert GoogleDriveService(config).service is not None
 
 
 def test_download_uses_installed_cache(drive, settings, tmp_path):
