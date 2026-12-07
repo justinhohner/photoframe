@@ -51,9 +51,10 @@
 {% block content %}
 {{ block.super }}
 
+{% if original.pk %}
 <div class="upload-section">
     <h3>Upload Google Drive Credentials</h3>
-    <p>Upload your Google Drive API credentials JSON file to authenticate with Google Drive.</p>
+    <p>Upload the OAuth client JSON file for this connection. Each connection keeps its own client and token.</p>
     
     <div class="file-upload" id="fileUpload">
         <p>Drag and drop your credentials.json file here, or click to select</p>
@@ -66,28 +67,34 @@
 <div class="upload-section">
     <h3>Quick Actions</h3>
     <p>
-        <form action="{% url 'authenticate_google_drive' %}" method="post">
+        <form action="{% url 'authenticate_google_drive' original.pk %}" method="post">
             {% csrf_token %}
             <button type="submit" class="button">Authenticate Google Drive</button>
         </form>
-        <form action="{% url 'clear_token' %}" method="post">
+        <form action="{% url 'clear_token' original.pk %}" method="post">
             {% csrf_token %}
             <button type="submit" class="button deletelink">Clear Token</button>
         </form>
         <a href="/admin/sites/siteconnection/" class="button">Manage Connections</a>
     </p>
 </div>
+{% else %}
+<div class="upload-section">
+    <p>Save this configuration first, then upload its credentials and authenticate it.</p>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block admin_change_form_document_ready %}
 {{ block.super }}
+{% if original.pk %}
 <script>
 django.jQuery(document).ready(function($) {
     const fileUpload = $('#fileUpload');
     const fileInput = $('#credentialsFile');
     const uploadResult = $('#uploadResult');
     $('#test-connection').on('click', function() {
-        $.getJSON("{% url 'test_connection' %}")
+        $.getJSON("{% url 'test_connection' original.pk %}")
             .done(function(data) {
                 $('#test-result').text(data.success ? data.message : data.error);
             })
@@ -144,7 +151,7 @@ django.jQuery(document).ready(function($) {
         uploadResult.html('<p>Uploading...</p>');
         
         $.ajax({
-            url: '/sites/upload-credentials/',
+            url: "{% url 'upload_credentials' original.pk %}",
             type: 'POST',
             data: formData,
             processData: false,
@@ -152,8 +159,6 @@ django.jQuery(document).ready(function($) {
             success: function(response) {
                 if (response.success) {
                     showResult(response.message, 'success');
-                    // Update the credentials file field if it exists
-                    $('input[name="credentials_file"]').val(response.path);
                 } else {
                     showResult(response.error, 'error');
                 }
@@ -169,4 +174,5 @@ django.jQuery(document).ready(function($) {
     }
 });
 </script>
+{% endif %}
 {% endblock %}

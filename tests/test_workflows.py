@@ -7,7 +7,7 @@ import pytest
 from django.core.management import call_command
 from google.oauth2.credentials import Credentials
 
-from sites.credentials import save_token
+from sites.credentials import save_token, token_path
 from sites.models import GoogleDriveConfig, SiteConnection
 
 
@@ -18,18 +18,18 @@ def configuration(db):
 
 
 @pytest.fixture
-def token(tmp_path, settings):
+def token(tmp_path, settings, configuration):
     settings.BASE_DIR = tmp_path
     credentials = Credentials(token='access', refresh_token='refresh', client_id='client',
         client_secret='secret', token_uri='https://oauth2.googleapis.com/token',
         expiry=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=1))
-    save_token(tmp_path / 'data' / 'token.json', credentials)
+    save_token(token_path(configuration.site_connection_id), credentials)
 
 
 def test_download_command_saves_images_and_reuses_complete_cache(configuration, drive, tmp_path, monkeypatch):
     from sites.management.commands import download_images
     service, payload = drive
-    monkeypatch.setattr(download_images, 'GoogleDriveService', lambda credentials: service)
+    monkeypatch.setattr(download_images, 'GoogleDriveService', lambda configuration: service)
     output = StringIO()
     call_command('download_images', stdout=output)
     cache = tmp_path / 'data' / 'images'
@@ -49,7 +49,7 @@ def test_download_command_saves_images_and_reuses_complete_cache(configuration, 
 def test_connection_command_lists_selected_folder(configuration, drive, monkeypatch):
     from sites.management.commands import test_drive
     service, _ = drive
-    monkeypatch.setattr(test_drive, 'GoogleDriveService', lambda credentials: service)
+    monkeypatch.setattr(test_drive, 'GoogleDriveService', lambda configuration: service)
     output = StringIO()
     call_command('test_drive', stdout=output)
     assert output.getvalue().splitlines() == ['Found 1 folders', '  - Nested (nested)']
@@ -58,14 +58,14 @@ def test_connection_command_lists_selected_folder(configuration, drive, monkeypa
 def test_connection_endpoint_reports_folder_count(configuration, drive, admin_client, monkeypatch):
     from sites import views
     service, _ = drive
-    monkeypatch.setattr(views, 'GoogleDriveService', lambda credentials: service)
-    response = admin_client.get('/sites/test-connection/')
+    monkeypatch.setattr(views, 'GoogleDriveService', lambda configuration: service)
+    response = admin_client.get(f'/sites/test-connection/{configuration.pk}/')
     assert response.json() == {'success': True, 'folders': 1, 'message': 'Found 1 folders'}
 
 
 def test_authentication_endpoint_accepts_valid_token(configuration, token, admin_client):
     from django.contrib.messages import get_messages
-    response = admin_client.post('/sites/authenticate/')
+    response = admin_client.post(f'/sites/authenticate/{configuration.pk}/')
     assert response.status_code == 302
     assert [str(message) for message in get_messages(response.wsgi_request)] == [
         'Google Drive authentication successful!'
@@ -107,7 +107,7 @@ def test_admin_authentication_action_reports_failure(configuration, tmp_path, se
 def test_admin_download_action_saves_images(configuration, drive, monkeypatch, admin_client, tmp_path, capsys):
     from sites.management.commands import download_images
     service, payload = drive
-    monkeypatch.setattr(download_images, 'GoogleDriveService', lambda credentials: service)
+    monkeypatch.setattr(download_images, 'GoogleDriveService', lambda configuration: service)
     response = admin_client.post('/admin/sites/siteconnection/', {
         'action': 'download_images', '_selected_action': [configuration.site_connection_id]
     }, follow=True)

@@ -1,8 +1,9 @@
 #!/usr/bin/env python
 """
-Authentication script for Google Drive API
-Run this locally to generate token.json file
+Authentication script for one Google Drive connection.
+Run this locally to create that connection's token.json.
 """
+import argparse
 import os
 import json
 from pathlib import Path
@@ -13,9 +14,10 @@ from google.auth.transport.requests import Request
 
 SCOPES = ['https://www.googleapis.com/auth/drive.readonly']
 
-def authenticate():
+def authenticate(connection_id):
     creds = None
-    token_path = Path(os.environ.get('PHOTOFRAME_DATA_DIR', Path(__file__).resolve().parent / 'data')) / 'token.json'
+    data = Path(os.environ.get('PHOTOFRAME_DATA_DIR', Path(__file__).resolve().parent / 'data'))
+    token_path = data / 'connections' / str(int(connection_id)) / 'token.json'
     
     if os.path.exists(token_path):
         creds = load_token(token_path)
@@ -44,9 +46,11 @@ def authenticate():
     ).execute()
     
     print(f"Authentication successful! Found {len(results.get('files', []))} files")
-    print("Token saved to token.json - copy this file to your container's /app/data/ directory")
+    print(f"Token saved to {token_path} - copy it to the same connections/{int(connection_id)}/ path on the device")
     
     return creds
 
 if __name__ == '__main__':
-    authenticate()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('connection', type=int, help='Site connection ID shown in the admin')
+    authenticate(parser.parse_args().connection)

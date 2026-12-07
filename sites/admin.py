@@ -1,7 +1,6 @@
 from django.contrib import admin, messages
-from django.urls import reverse
 from django.utils.html import format_html
-from django.http import HttpResponseRedirect
+from .credentials import credential_status
 from .models import SiteConnection, GoogleDriveConfig
 
 
@@ -18,13 +17,11 @@ class GoogleDriveConfigAdmin(admin.ModelAdmin):
     readonly_fields = ['auth_status', 'test_connection_button']
     
     def auth_status(self, obj):
-        """Check if authentication is working"""
-        try:
-            from .services import GoogleDriveService
-            service = GoogleDriveService(obj.credentials_file)
-            return format_html('<span style="color: {};">{}</span>', 'green', '✓ Authenticated')
-        except Exception:
-            return format_html('<span style="color: {};">{}</span>', 'red', '✗ Not Authenticated')
+        """Report the stored token's state without refreshing it or starting a sign-in"""
+        status = credential_status(obj)
+        if status.startswith('Authenticated'):
+            return format_html('<span style="color: {};">✓ {}</span>', 'green', status)
+        return format_html('<span style="color: {};">✗ {}</span>', 'red', status)
     auth_status.short_description = 'Authentication Status'
     
     def test_connection_button(self, obj):
@@ -36,23 +33,6 @@ class GoogleDriveConfigAdmin(admin.ModelAdmin):
         )
     test_connection_button.short_description = 'Test Connection'
     
-    def changelist_view(self, request, extra_context=None):
-        """Add custom buttons to changelist"""
-        extra_context = extra_context or {}
-        extra_context['custom_buttons'] = [
-            {
-                'url': reverse('authenticate_google_drive'),
-                'label': 'Authenticate Google Drive',
-                'class': 'addlink'
-            },
-            {
-                'url': reverse('clear_token'),
-                'label': 'Clear Token',
-                'class': 'deletelink'
-            }
-        ]
-        return super().changelist_view(request, extra_context)
-
 
 @admin.register(SiteConnection)
 class SiteConnectionAdmin(admin.ModelAdmin):
@@ -72,8 +52,7 @@ class SiteConnectionAdmin(admin.ModelAdmin):
         for connection in queryset.filter(site_type='google_drive'):
             try:
                 from .services import GoogleDriveService
-                config = connection.googledriveconfig
-                service = GoogleDriveService(config.credentials_file)
+                GoogleDriveService(connection.googledriveconfig)
                 messages.success(request, f'Authenticated {connection.name} successfully!')
             except Exception as e:
                 messages.error(request, f'Failed to authenticate {connection.name}: {str(e)}')
@@ -84,7 +63,7 @@ class SiteConnectionAdmin(admin.ModelAdmin):
         for connection in queryset.filter(site_type='google_drive'):
             try:
                 from django.core.management import call_command
-                call_command('download_images')
+                call_command('download_images', connection=connection.id)
                 messages.success(request, f'Images downloaded for {connection.name}!')
             except Exception as e:
                 messages.error(request, f'Failed to download images for {connection.name}: {str(e)}')

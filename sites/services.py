@@ -1,11 +1,11 @@
-import os
 import json
 from pathlib import Path
 from googleapiclient.discovery import build
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
 from django.conf import settings
-from sites.credentials import load_token, save_token, save_private_file, validate_client_config
+from sites.credentials import (client_path, load_token, save_private_file, save_token, token_path,
+                               validate_client_config)
 
 
 class GoogleDriveService:
@@ -13,40 +13,41 @@ class GoogleDriveService:
     CATALOGUE_FIELDS = ('id,name,mimeType,md5Checksum,headRevisionId,size,parents,trashed,'
                         'imageMediaMetadata(width,height,rotation)')
     
-    def __init__(self, credentials_file=None):
-        self.credentials_file = credentials_file
+    def __init__(self, config):
+        if not config.site_connection.is_active:
+            raise ValueError('Connection is inactive')
+        self.config = config
         self.service = None
         self._authenticate()
-    
+
     def _authenticate(self):
         creds = None
-        token_path = Path(settings.DATA_DIR) / 'token.json'
-        
-        if token_path.exists():
-            creds = load_token(token_path)
-        
+        connection_id = self.config.site_connection_id
+        token = token_path(connection_id)
+        client = client_path(connection_id)
+
+        if token.exists():
+            creds = load_token(token)
+
         if not creds or not creds.valid:
             if creds and creds.expired and creds.refresh_token:
                 creds.refresh(Request())
             else:
-                if not self.credentials_file or not os.path.exists(self.credentials_file):
+                if not client.exists():
                     raise ValueError("Credentials file not found")
-                
-                # For container usage, try to use existing credentials or create from service account
                 try:
-                    with open(self.credentials_file) as source:
+                    with open(client) as source:
                         config = validate_client_config(json.load(source))
                     flow = InstalledAppFlow.from_client_config(config, self.SCOPES)
                     creds = flow.run_local_server(port=8080)
                 except Exception as e:
                     raise ValueError(f"Authentication failed: {str(e)}. "
-                                   "For container usage, you may need to authenticate first "
-                                   "and copy the token.json file to /app/data/")
-            
-            save_token(token_path, creds)
-        
+                                     "Authenticate this connection with authenticate.py first.")
+
+            save_token(token, creds)
+
         self.service = build('drive', 'v3', credentials=creds)
-    
+
     def list_folders(self, folder_id=None):
         query = f"'{folder_id}' in parents" if folder_id else "'root' in parents"
         query += " and mimeType = 'application/vnd.google-apps.folder'"

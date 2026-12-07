@@ -1,4 +1,6 @@
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 
 class SiteConnection(models.Model):
@@ -18,7 +20,6 @@ class GoogleDriveConfig(models.Model):
     site_connection = models.OneToOneField(SiteConnection, on_delete=models.CASCADE)
     folder_id = models.CharField(max_length=255, help_text="Google Drive folder ID")
     include_subfolders = models.BooleanField(default=True)
-    credentials_file = models.CharField(max_length=255, blank=True, help_text="Path to credentials JSON file")
 
     def __str__(self):
         return f"Google Drive config for {self.site_connection.name}"
@@ -86,3 +87,9 @@ class CatalogueEntry(models.Model):
         constraints = [models.UniqueConstraint(fields=['connection', 'drive_id'], name='unique_catalogue_entry')]
         indexes = [models.Index(fields=['connection', 'available', 'state'], name='catalogue_work'),
                    models.Index(fields=['connection', 'parent_id'], name='catalogue_parent')]
+
+
+@receiver(post_delete, sender=SiteConnection)
+def remove_deleted_connection_credentials(sender, instance, **kwargs):
+    from sites.credentials import remove_connection_credentials
+    remove_connection_credentials(instance.pk)

@@ -56,6 +56,13 @@ def test_production_container(tmp_path):
             'provision_admin'], input=password, text=True, capture_output=True)
         assert provision.returncode == 0, provision.stderr
         assert password not in provision.stdout
+        created = subprocess.run(['docker', 'exec', container, 'python', 'manage.py', 'shell', '-c',
+            'from sites.models import GoogleDriveConfig, SiteConnection; '
+            'c = SiteConnection.objects.create(name="Frame", site_type="google_drive"); '
+            'print(GoogleDriveConfig.objects.create(site_connection=c, folder_id="folder").pk)'],
+            text=True, capture_output=True)
+        assert created.returncode == 0, created.stderr
+        config_id = created.stdout.strip().splitlines()[-1]
         browser_errors = []
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(channel='chrome', headless=True)
@@ -66,7 +73,7 @@ def test_production_container(tmp_path):
             page.get_by_label('Password:').fill(password)
             page.get_by_role('button', name='Log in').click()
             page.wait_for_url(base + '/admin/')
-            page.goto(base + '/admin/sites/googledriveconfig/add/')
+            page.goto(base + f'/admin/sites/googledriveconfig/{config_id}/change/')
             assert browser_errors == []
             with page.expect_file_chooser(timeout=5000) as chooser:
                 page.locator('#fileUpload').click()
@@ -75,7 +82,7 @@ def test_production_container(tmp_path):
             config = {'installed': {'client_id': 'test-client', 'client_secret': 'test-secret',
                 'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
                 'token_uri': 'https://oauth2.googleapis.com/token'}}
-            with page.expect_response('**/sites/upload-credentials/') as upload:
+            with page.expect_response(f'**/sites/upload-credentials/{config_id}/') as upload:
                 chooser.value.set_files({'name': 'credentials.json', 'mimeType': 'application/json',
                     'buffer': json.dumps(config).encode()})
             assert upload.value.status == 200
