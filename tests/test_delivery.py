@@ -153,3 +153,14 @@ def test_templated_files_end_with_a_real_newline():
     assert len(rendered) >= 5
     for name, text in rendered:
         assert text.endswith('\n') and '\\n' not in text, name
+
+
+def test_delivered_releases_include_the_management_launcher():
+    import yaml
+    tasks = yaml.safe_load((ROOT / 'ansible/release.yml').read_text())[0]['tasks']
+    copies = [task['ansible.builtin.copy'] for task in tasks if 'ansible.builtin.copy' in task]
+    launcher = [c for c in copies if c.get('src', '').endswith('installation/management.py')]
+    assert launcher == [{'src': '{{ playbook_dir }}/../installation/management.py',
+                         'dest': '{{ photoframe_release }}/management.py', 'mode': '0644'}]
+    names = [task['name'] for task in tasks]
+    assert names.index('Install the private management command launcher') < names.index('Mark the staged release ready')
