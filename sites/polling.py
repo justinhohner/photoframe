@@ -73,7 +73,10 @@ def poll_once(service_factory, now=None, connection_id=None, report=None):
 
 
 def poll(service_factory, interval, iterations=None, stop=None, connection_id=None, report=None):
-    """Poll repeatedly, waiting interval seconds between runs, until stop is set or iterations run out."""
+    """Poll repeatedly, waiting interval seconds between runs, until stop is set or iterations run out.
+
+    interval may be a callable, read again before each wait, so an admin change applies without a restart.
+    """
     stop = stop or threading.Event()
     count = 0
     while not stop.is_set():
@@ -81,4 +84,4 @@ def poll(service_factory, interval, iterations=None, stop=None, connection_id=No
         count += 1
         if iterations is not None and count >= iterations:
             return
-        stop.wait(interval)
+        stop.wait(interval() if callable(interval) else interval)

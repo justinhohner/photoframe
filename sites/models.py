@@ -130,6 +130,20 @@ class CachePolicy(models.Model):
                                     help_text='The download and replacement allowances reset at midnight here')
     new_uploads_first = models.BooleanField(default=True,
                                             help_text='Prepare photos added since the first full scan before others')
+    # Blank means the installation default from settings, which the admin form shows.
+    cache_bytes = models.BigIntegerField(null=True, blank=True, validators=[MinValueValidator(50_000_000)],
+                                         help_text='Space for prepared photo copies (at least 50 MB)')
+    reserve_bytes = models.BigIntegerField(null=True, blank=True, validators=[MinValueValidator(500_000_000)],
+                                           help_text='Free disk space always left untouched (at least 500 MB)')
+    display_width = models.PositiveIntegerField(null=True, blank=True,
+                                                validators=[MinValueValidator(320), MaxValueValidator(3840)])
+    display_height = models.PositiveIntegerField(null=True, blank=True,
+                                                 validators=[MinValueValidator(240), MaxValueValidator(2160)])
+    fit_mode = models.CharField(max_length=8, blank=True, choices=[('fit', 'Fit with black bars'),
+                                                                   ('crop', 'Crop to fill the screen')])
+    sync_interval_seconds = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(15), MaxValueValidator(86400)],
+        help_text='Seconds between Drive change checks (15 seconds to 1 day)')
 
     class Meta:
         verbose_name = verbose_name_plural = 'Cache policy'
@@ -147,6 +161,8 @@ class CachePolicy(models.Model):
             ZoneInfo(self.day_timezone)
         except (ZoneInfoNotFoundError, ValueError):
             raise ValidationError({'day_timezone': 'Unknown time zone'})
+        if (self.display_width is None) != (self.display_height is None):
+            raise ValidationError({'display_height': 'Set both screen width and height, or neither'})
         if self.rule == self.Rule.FAVOURITES and not CatalogueEntry.objects.filter(favourite=True).exists():
             raise ValidationError({'rule': 'Mark at least one favourite photo before choosing favourites only'})
 

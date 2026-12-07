@@ -41,19 +41,32 @@ class Outcome:
     error: str = ''
 
 
-def options():
+def defaults():
+    """The installation's settings, used wherever the admin cache policy leaves a value blank."""
     width, height = getattr(settings, 'PHOTOFRAME_DISPLAY_SIZE', (1024, 768))
-    mode = getattr(settings, 'PHOTOFRAME_FIT_MODE', 'fit')
+    return {
+        'size': (int(width), int(height)),
+        'mode': getattr(settings, 'PHOTOFRAME_FIT_MODE', 'fit'),
+        'cache_bytes': int(getattr(settings, 'PHOTOFRAME_CACHE_BYTES', 2_000_000_000)),
+        'reserve_bytes': int(getattr(settings, 'PHOTOFRAME_RESERVE_BYTES', 5_000_000_000)),
+    }
+
+
+def options(policy=None):
+    policy = policy or CachePolicy.current()
+    base = defaults()
+    size = (policy.display_width, policy.display_height) if policy.display_width else base['size']
+    mode = policy.fit_mode or base['mode']
     if mode not in ('fit', 'crop'):
         raise ValueError('PHOTOFRAME_FIT_MODE must be fit or crop')
     return {
-        'size': (int(width), int(height)),
+        'size': size,
         'mode': mode,
         'quality': int(getattr(settings, 'PHOTOFRAME_JPEG_QUALITY', 85)),
         'max_pixels': int(getattr(settings, 'PHOTOFRAME_MAX_SOURCE_PIXELS', 50_000_000)),
         'max_bytes': int(getattr(settings, 'PHOTOFRAME_MAX_SOURCE_BYTES', 60_000_000)),
-        'cache_bytes': int(getattr(settings, 'PHOTOFRAME_CACHE_BYTES', 2_000_000_000)),
-        'reserve_bytes': int(getattr(settings, 'PHOTOFRAME_RESERVE_BYTES', 5_000_000_000)),
+        'cache_bytes': base['cache_bytes'] if policy.cache_bytes is None else policy.cache_bytes,
+        'reserve_bytes': base['reserve_bytes'] if policy.reserve_bytes is None else policy.reserve_bytes,
         'chunk': int(getattr(settings, 'PHOTOFRAME_DOWNLOAD_CHUNK_BYTES', 1024 * 1024)),
     }
 
@@ -249,14 +262,15 @@ def evict(now=None):
     Copies that playback is showing or preloading stay. Returns how many copies were removed.
     """
     now = now or timezone.now()
-    budget = options()['cache_bytes']
+    policy = CachePolicy.current()
+    budget = options(policy)['cache_bytes']
     published = CatalogueEntry.objects.exclude(prepared_key='')
     used = published.aggregate(total=Sum('prepared_bytes'))['total'] or 0
     removed = 0
     if used <= budget:
         return 0
     # Photos never shown go last, so a copy prepared moments ago is not thrown away unseen.
-    candidates = published.filter(_unprotected(now)).order_by(*_eviction_order(CachePolicy.current()))
+    candidates = published.filter(_unprotected(now)).order_by(*_eviction_order(policy))
     for entry in candidates.iterator():
         if used <= budget:
             break
@@ -278,8 +292,8 @@ def prepare_next(service_factory, now=None):
         if not acquired:
             return Outcome('busy')
         now = now or timezone.now()
-        current = options()
         policy = CachePolicy.current()
+        current = options(policy)
         evict(now)
         entry = _candidates(current, now, policy).select_related('connection').first()
         if entry is None:
