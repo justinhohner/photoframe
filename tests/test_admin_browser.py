@@ -39,14 +39,20 @@ def test_mark_a_favourite_then_play_favourites_only(live_server, page):
     GoogleDriveConfig.objects.create(site_connection=site, folder_id='root')
     loved, ordinary = ready(site, 'loved'), ready(site, 'ordinary')
 
+    # Previews are covered by test_admin_policy; skipping them here keeps requests one at a time.
+    page.route('**/copy/**', lambda route: route.abort())
     page.goto(live_server.url + '/admin/sites/catalogueentry/')
     page.fill('#id_username', 'keeper')
     page.fill('#id_password', PASSWORD)
     page.click('input[type=submit]')
+    # The test server shares one in-memory SQLite connection across threads, so let preview
+    # requests finish before the next navigation starts another request.
+    page.wait_for_load_state('networkidle')
     row = page.locator('tr', has_text='loved.jpg')
     row.locator('input[name$="-favourite"]').check()
     page.click('input[name="_save"]')
     expect(page.locator('.messagelist')).to_contain_text('changed successfully')
+    page.wait_for_load_state('networkidle')
 
     page.goto(live_server.url + '/admin/sites/cachepolicy/')
     expect(page.locator('.cache-status')).to_contain_text('1 marked')
