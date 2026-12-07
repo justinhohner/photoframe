@@ -42,3 +42,5 @@ python3 -I benchmarks/monitor.py --application /sys/fs/cgroup/SERVICE_GROUP --ki
 ```
 
 Resolve the real groups from systemd's `ControlGroup` property. Workload results include Unix and monotonic start times for alignment with service samples. All sampled memory peaks remain observations at the stated interval; the command wrapper's kernel child RSS high-water mark has a different scope.
+
+The controlled quiet-window baseline is `results/2026-12-06/`. The `results/2026-12-05/` files are earlier diagnostics collected under load.
