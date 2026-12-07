@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 from googleapiclient.discovery import build
 from google_auth_oauthlib.flow import InstalledAppFlow
@@ -6,6 +7,11 @@ from google.auth.transport.requests import Request
 from django.conf import settings
 from sites.credentials import (client_path, load_token, save_private_file, save_token, token_path,
                                validate_client_config)
+
+
+class SourceTooLarge(ValueError):
+    def __init__(self, limit):
+        super().__init__(f'Photo is larger than the {limit / 1_000_000:g} MB limit')
 
 
 class GoogleDriveService:
@@ -105,6 +111,20 @@ class GoogleDriveService:
             fields=f'nextPageToken,newStartPageToken,changes(fileId,removed,file({self.CATALOGUE_FIELDS}))',
             supportsAllDrives=True, includeItemsFromAllDrives=True,
         ).execute()
+
+    def stream_file(self, file_id, destination, limit, chunk=1024 * 1024):
+        """Download a file in chunks to destination, stopping once it exceeds limit bytes."""
+        from googleapiclient.http import MediaIoBaseDownload
+        request = self.service.files().get_media(fileId=file_id, supportsAllDrives=True)
+        with open(destination, 'wb') as handle:
+            downloader = MediaIoBaseDownload(handle, request, chunksize=chunk)
+            done = False
+            while not done:
+                status, done = downloader.next_chunk()
+                if handle.tell() > limit or (status and status.total_size and status.total_size > limit):
+                    raise SourceTooLarge(limit)
+            handle.flush()
+            os.fsync(handle.fileno())
 
     def download_file(self, file_id, local_path):
         local_path = Path(local_path)

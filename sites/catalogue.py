@@ -262,6 +262,7 @@ def _store_entries(connection, files, generation):
         if values['content_version'] != entry.content_version:
             entry.state = CatalogueEntry.State.PENDING
             entry.content_changed_at = now
+            entry.error, entry.attempts, entry.retry_after = '', 0, None
             changed = True
         for field, value in values.items():
             if getattr(entry, field) != value:
@@ -276,4 +277,5 @@ def _store_entries(connection, files, generation):
             updated.append(entry)
     CatalogueEntry.objects.bulk_create(created)
     CatalogueEntry.objects.bulk_update(updated, ENTRY_FIELDS + [
-        'state', 'content_changed_at', 'available', 'inventory_generation', 'updated_at'])
+        'state', 'content_changed_at', 'available', 'inventory_generation', 'updated_at',
+        'error', 'attempts', 'retry_after'])

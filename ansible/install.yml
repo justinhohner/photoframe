@@ -19,6 +19,8 @@
       ansible.builtin.import_tasks: tasks/services.yml
     - name: Run Drive synchronization in the background
       ansible.builtin.import_tasks: tasks/sync.yml
+    - name: Prepare display copies in the background
+      ansible.builtin.import_tasks: tasks/prepare.yml
   handlers:
     - name: Restart photoframe
       ansible.builtin.systemd_service:
@@ -28,6 +30,11 @@
     - name: Restart photoframe-sync
       ansible.builtin.systemd_service:
         name: photoframe-sync
+        daemon_reload: true
+        state: restarted
+    - name: Restart photoframe-prepare
+      ansible.builtin.systemd_service:
+        name: photoframe-prepare
         daemon_reload: true
         state: restarted
     - name: Reload nginx

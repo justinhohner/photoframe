@@ -25,6 +25,9 @@ class FakeDrive:
         self.fail_changes_at = None
         self.missing_folders = set()
         self.reject_tokens_below = 0
+        self.contents = {}
+        self.media_bytes = 0
+        self.fail_media = None
         self.on_listing = None
         self.lock = threading.RLock()
         self._checksums = itertools.count(1)
@@ -33,7 +36,11 @@ class FakeDrive:
     def folder(self, identity, name, parent):
         return self._put(identity, {'name': name, 'mimeType': FOLDER, 'parents': [parent]})
 
-    def image(self, identity, name, parent, mime='image/jpeg', size=1000, width=4000, height=3000, rotation=0):
+    def image(self, identity, name, parent, mime='image/jpeg', size=1000, width=4000, height=3000, rotation=0,
+              content=None):
+        if content is not None:
+            self.contents[identity] = content
+            size = len(content)
         return self._put(identity, {'name': name, 'mimeType': mime, 'parents': [parent], 'size': str(size),
                                     'md5Checksum': self._checksum(),
                                     'imageMediaMetadata': {'width': width, 'height': height, 'rotation': rotation}})
@@ -41,7 +48,10 @@ class FakeDrive:
     def rename(self, identity, name):
         return self._put(identity, dict(self.files[identity], name=name))
 
-    def replace_content(self, identity, size=2000):
+    def replace_content(self, identity, size=2000, content=None):
+        if content is not None:
+            self.contents[identity] = content
+            size = len(content)
         return self._put(identity, dict(self.files[identity], md5Checksum=self._checksum(), size=str(size)))
 
     def move(self, identity, parent):
@@ -66,12 +76,11 @@ class FakeDrive:
             return record
 
     # HTTP handling.
-    def handle(self, path, query):
+    def handle(self, path, query, headers=None):
         with self.lock:
             self.requests.append((path, query))
             if query.get('alt') == ['media']:
-                self.downloads += 1
-                return 200, {'data': 'image'}
+                return self._media(path, {k.lower(): v for k, v in (headers or {}).items()}.get('range'))
             if path.endswith('/changes/startPageToken'):
                 return 200, {'startPageToken': str(len(self.log))}
             if path.endswith('/changes'):
@@ -118,6 +127,26 @@ class FakeDrive:
             result['newStartPageToken'] = str(len(self.log))
         return result
 
+    def _media(self, path, requested):
+        identity = path.rsplit('/', 1)[-1]
+        if self.fail_media is not None:
+            return self.fail_media, {'error': {'code': self.fail_media, 'message': 'Media error'}}
+        if identity not in self.files:
+            return 404, {'error': {'code': 404, 'message': 'File not found'}}
+        content = self.contents.get(identity, b'image')
+        start, end = 0, len(content) - 1
+        match = re.fullmatch(r'bytes=(\d+)-(\d*)', requested or '')
+        if match:
+            start = int(match.group(1))
+            end = min(int(match.group(2)) if match.group(2) else end, len(content) - 1)
+        if start == 0:
+            self.downloads += 1
+        chunk = content[start:end + 1]
+        self.media_bytes += len(chunk)
+        if not match:
+            return 200, chunk, {}
+        return 206, chunk, {'Content-Range': f'bytes {start}-{end}/{len(content)}'}
+
     def listing_tokens(self):
         return [(q['q'][0], q.get('pageToken', [None])[0]) for p, q in self.requests if p.endswith('/files')]
 
@@ -126,10 +155,14 @@ def serve(drive):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             parsed = urlparse(self.path)
-            status, body = drive.handle(parsed.path, parse_qs(parsed.query))
-            content = json.dumps(body).encode()
+            status, body, *extra = drive.handle(parsed.path, parse_qs(parsed.query), dict(self.headers))
+            headers = extra[0] if extra else {}
+            binary = isinstance(body, bytes)
+            content = body if binary else json.dumps(body).encode()
             self.send_response(status)
-            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Type', 'application/octet-stream' if binary else 'application/json')
+            for name, value in headers.items():
+                self.send_header(name, value)
             self.send_header('Content-Length', str(len(content)))
             self.end_headers()
             self.wfile.write(content)

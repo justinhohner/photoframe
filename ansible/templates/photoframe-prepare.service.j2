@@ -1,0 +1,28 @@
+# ABOUTME: Prepares display-sized photo copies one at a time as the unprivileged application user.
+# ABOUTME: Runs below playback and synchronization priority, independent of the display and web service.
+[Unit]
+Description=Photo frame display copy preparation
+
+[Service]
+Type=simple
+User=photoframe
+Group=photoframe
+WorkingDirectory=/opt/photoframe/current
+EnvironmentFile=/etc/photoframe/environment
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/photoframe/current/venv/bin/python /opt/photoframe/current/manage.py prepare_images --no-color
+KillSignal=SIGTERM
+Restart=on-failure
+RestartSec=30
+Nice=15
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/photoframe
+
+[Install]
+WantedBy=multi-user.target

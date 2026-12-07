@@ -1,6 +1,6 @@
-# ABOUTME: Adds the background Drive synchronization service to an already installed device.
-# ABOUTME: Changes only the sync unit; application releases arrive through automatic delivery.
-- name: Run Drive synchronization as a service
+# ABOUTME: Adds the background Drive synchronization and photo preparation services to an installed device.
+# ABOUTME: Changes only those units; application releases arrive through automatic delivery.
+- name: Run Drive synchronization and photo preparation as services
   hosts: photoframes
   gather_facts: false
   become: true
@@ -9,9 +9,16 @@
   tasks:
     - name: Run Drive synchronization in the background
       ansible.builtin.import_tasks: tasks/sync.yml
+    - name: Prepare display copies in the background
+      ansible.builtin.import_tasks: tasks/prepare.yml
   handlers:
     - name: Restart photoframe-sync
       ansible.builtin.systemd_service:
         name: photoframe-sync
+        daemon_reload: true
+        state: restarted
+    - name: Restart photoframe-prepare
+      ansible.builtin.systemd_service:
+        name: photoframe-prepare
         daemon_reload: true
         state: restarted

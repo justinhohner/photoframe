@@ -1,0 +1,17 @@
+# ABOUTME: Installs and starts the background photo preparation service.
+# ABOUTME: Shared by the full installer and the standalone sync playbook for existing devices.
+- name: Install the photo preparation service unit
+  ansible.builtin.template:
+    src: photoframe-prepare.service.j2
+    dest: /etc/systemd/system/photoframe-prepare.service
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart photoframe-prepare
+
+- name: Enable photo preparation
+  ansible.builtin.systemd_service:
+    name: photoframe-prepare
+    enabled: true
+    state: started
+    daemon_reload: true
