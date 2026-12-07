@@ -1,3 +1,7 @@
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
@@ -70,6 +74,7 @@ class CatalogueEntry(models.Model):
         PENDING = 'pending', 'Pending preparation'
         READY = 'ready', 'Ready'
         FAILED = 'failed', 'Failed'
+        EVICTED = 'evicted', 'Evicted from the cache'
 
     connection = models.ForeignKey(SiteConnection, on_delete=models.CASCADE, related_name='catalogue_entries')
     drive_id = models.CharField(max_length=255)
@@ -90,6 +95,10 @@ class CatalogueEntry(models.Model):
     error = models.CharField(max_length=255, blank=True)
     attempts = models.PositiveIntegerField(default=0)
     retry_after = models.DateTimeField(null=True, blank=True)
+    # Playback marks the photo it shows and the one it preloads; eviction skips them until this passes.
+    last_shown_at = models.DateTimeField(null=True, blank=True)
+    protected_until = models.DateTimeField(null=True, blank=True)
+    favourite = models.BooleanField(default=False)
     inventory_generation = models.PositiveIntegerField(default=0)
     discovered_at = models.DateTimeField(auto_now_add=True)
     content_changed_at = models.DateTimeField()
@@ -99,6 +108,58 @@ class CatalogueEntry(models.Model):
         constraints = [models.UniqueConstraint(fields=['connection', 'drive_id'], name='unique_catalogue_entry')]
         indexes = [models.Index(fields=['connection', 'available', 'state'], name='catalogue_work'),
                    models.Index(fields=['connection', 'parent_id'], name='catalogue_parent')]
+
+
+
+class CachePolicy(models.Model):
+    """The single, admin-editable policy for which photos the cache holds and how fast it changes."""
+
+    class Rule(models.TextChoices):
+        FULL = 'full', 'Rotate through the whole library'
+        GRADUAL = 'gradual', 'Keep the current photos and add new ones'
+        FAVOURITES = 'favourites', 'Favourites only'
+
+    rule = models.CharField(max_length=16, choices=Rule.choices, default=Rule.FULL)
+    daily_replacement_percent = models.PositiveSmallIntegerField(
+        default=10, validators=[MaxValueValidator(100)],
+        help_text='Share of the cached photos that may be swapped for others each day (0 turns rotation off)')
+    daily_download_bytes = models.BigIntegerField(
+        default=1_000_000_000, validators=[MinValueValidator(0)],
+        help_text='Daily download allowance in bytes, failed and partial downloads included')
+    day_timezone = models.CharField(max_length=64, default='America/Chicago',
+                                    help_text='The download and replacement allowances reset at midnight here')
+    new_uploads_first = models.BooleanField(default=True,
+                                            help_text='Prepare photos added since the first full scan before others')
+
+    class Meta:
+        verbose_name = verbose_name_plural = 'Cache policy'
+
+    def __str__(self):
+        return 'Cache policy'
+
+    @classmethod
+    def current(cls):
+        policy, _ = cls.objects.get_or_create(pk=1)
+        return policy
+
+    def clean(self):
+        try:
+            ZoneInfo(self.day_timezone)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValidationError({'day_timezone': 'Unknown time zone'})
+        if self.rule == self.Rule.FAVOURITES and not CatalogueEntry.objects.filter(favourite=True).exists():
+            raise ValidationError({'rule': 'Mark at least one favourite photo before choosing favourites only'})
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+
+class DownloadDay(models.Model):
+    """What preparation downloaded and replaced on one day, counted in the policy time zone."""
+    day = models.DateField(unique=True)
+    downloaded_bytes = models.BigIntegerField(default=0)
+    replacements = models.PositiveIntegerField(default=0)
 
 
 @receiver(post_delete, sender=SiteConnection)

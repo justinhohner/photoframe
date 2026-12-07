@@ -1,11 +1,13 @@
 # ABOUTME: Serves the kiosk page, the bounded playlist and the photo files it points to.
 # ABOUTME: Playback reads only local files; it never contacts Drive or waits for background work.
+from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_safe
 
 from display.playlist import page, playable
@@ -39,6 +41,10 @@ def playlist_view(request):
 
 @require_safe
 def prepared_view(request, identity, key):
+    now = timezone.now()
+    lease = timedelta(seconds=int(getattr(settings, 'PHOTOFRAME_PLAYBACK_LEASE_SECONDS', 600)))
+    # Protect the photo before reading it, so eviction either skips it or has already removed it.
+    playable().filter(id=identity, prepared_key=key).update(last_shown_at=now, protected_until=now + lease)
     entry = playable().filter(id=identity, prepared_key=key).first()
     if entry is None:
         raise Http404

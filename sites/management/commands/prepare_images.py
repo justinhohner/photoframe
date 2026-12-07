@@ -59,7 +59,7 @@ class Command(BaseCommand):
             self.stderr.write(f'{label}: {outcome.error}')
         elif repeated:
             pass
-        elif outcome.status in ('cache full', 'low disk'):
+        elif outcome.status in ('cache full', 'low disk', 'download limit', 'replacement limit'):
             self.stdout.write(f'Waiting: {outcome.status}')
         elif outcome.status == 'idle':
             self.stdout.write('Nothing to prepare')
