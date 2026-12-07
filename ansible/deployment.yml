@@ -66,7 +66,8 @@
 
     - name: Install the verified Pi host key
       ansible.builtin.copy:
-        content: '{{ deployment_known_hosts }}{{ "\n" }}'
+        content: |
+          {{ deployment_known_hosts }}
         dest: /var/lib/photoframe-deploy/.ssh/known_hosts
         owner: photoframe-deploy
         group: photoframe-deploy

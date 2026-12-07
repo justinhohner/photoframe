@@ -134,3 +134,22 @@ def test_release_completes_a_partial_virtualenv(tmp_path):
     assert (environment / 'bin/pip').is_file()
     result = subprocess.run([str(environment / 'bin/python'), '-m', 'pip', '--version'], capture_output=True, text=True)
     assert result.returncode == 0 and result.stderr == ''
+
+
+def test_templated_files_end_with_a_real_newline():
+    import yaml
+    from ansible.parsing.dataloader import DataLoader
+    from ansible.template import Templar, trust_as_template
+    templar = Templar(loader=DataLoader(), variables={
+        'deployment_public_key': 'ssh-ed25519 AAAA deploy', 'deployment_known_hosts': 'pi ssh-ed25519 AAAA',
+        'photoframe_wheel_lock': 'lock', 'photoframe_revision': 'a' * 40})
+    rendered = []
+    for playbook in [ROOT / 'ansible' / name for name in ('deployment.yml', 'deployment-device.yml', 'release.yml')]:
+        for play in yaml.safe_load(playbook.read_text()) or []:
+            for task in play.get('tasks', []) if isinstance(play, dict) else []:
+                content = (task.get('ansible.builtin.copy') or {}).get('content')
+                if isinstance(content, str):
+                    rendered.append((playbook.name, templar.template(trust_as_template(content))))
+    assert len(rendered) >= 5
+    for name, text in rendered:
+        assert text.endswith('\n') and '\\n' not in text, name
