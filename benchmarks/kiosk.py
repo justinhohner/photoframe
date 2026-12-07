@@ -1,4 +1,4 @@
-# ABOUTME: Measures the actual installed kiosk directory scan and template rendering.
+# ABOUTME: Measures the installed kiosk page and its first bounded playlist page.
 # ABOUTME: Uses isolated data and reports startup separately from repeated renders.
 import argparse
 import json
@@ -22,18 +22,24 @@ def main():
     started = time.monotonic()
     import django
     django.setup()
+    from django.core.management import call_command
     from django.test import RequestFactory
-    from display.views import kiosk_view
+    from display.views import kiosk_view, playlist_view
+    call_command('migrate', verbosity=0)
     result = {'startup_seconds': time.monotonic() - started, 'render_seconds': [], 'html_bytes': [],
-        'image_elements': [], 'scope': 'Django scan/render only; excludes network, TLS and browser decoding'}
+        'image_elements': [], 'playlist_photos': [],
+        'scope': 'Django page and first playlist page only; excludes network, TLS and browser decoding'}
     for _ in range(args.requests):
         request = RequestFactory().get('/')
         started = time.monotonic()
         response = kiosk_view(request)
+        playlist = playlist_view(RequestFactory().get('/playlist/'))
         result['render_seconds'].append(time.monotonic() - started)
         result['html_bytes'].append(len(response.content))
         result['image_elements'].append(response.content.count(b'<img '))
+        result['playlist_photos'].append(len(json.loads(playlist.content)['photos']))
         response.close()
+        playlist.close()
     print(json.dumps(result))
 
 

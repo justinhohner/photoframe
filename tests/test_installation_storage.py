@@ -24,14 +24,13 @@ def test_installed_settings_use_persistent_directories(tmp_path):
     assert json.loads(result.stdout) == [str(tmp_path / 'state' / 'db.sqlite3'), str(tmp_path / 'static')]
 
 
-def test_kiosk_reads_installed_photo_directory(client, settings, tmp_path):
+def test_kiosk_reads_installed_photo_directory(client, settings, tmp_path, db):
     settings.BASE_DIR = tmp_path / 'code'
     settings.DATA_DIR = tmp_path / 'state'
     (settings.DATA_DIR / 'images').mkdir(parents=True)
     (settings.DATA_DIR / 'images' / 'photo.jpg').write_bytes(b'photo')
-    response = client.get('/kiosk/')
-    assert response.status_code == 200
-    assert '/photos/photo.jpg/' in response.content.decode()
+    assert client.get('/kiosk/').status_code == 200
+    assert client.get('/playlist/').json()['photos'] == [{'url': '/photos/photo.jpg/'}]
     response = client.get('/photos/photo.jpg/')
     assert b''.join(response.streaming_content) == b'photo'
 
