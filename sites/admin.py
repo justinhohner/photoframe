@@ -1,8 +1,24 @@
 from django.contrib import admin, messages
+from django.shortcuts import redirect
+from django.urls import reverse
 from django.contrib.humanize.templatetags.humanize import naturaltime
 from django.utils.html import format_html
 from .credentials import credential_status
-from .models import SiteConnection, GoogleDriveConfig
+from .models import CachePolicy, SiteConnection, GoogleDriveConfig
+
+
+@admin.register(CachePolicy)
+class CachePolicyAdmin(admin.ModelAdmin):
+    """One policy row: the list page opens it directly, and it cannot be added or deleted."""
+
+    def changelist_view(self, request, extra_context=None):
+        return redirect(reverse('admin:sites_cachepolicy_change', args=[CachePolicy.current().pk]))
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 class GoogleDriveConfigInline(admin.StackedInline):

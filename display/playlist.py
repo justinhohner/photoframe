@@ -8,7 +8,7 @@ from pathlib import Path
 from django.conf import settings
 from django.urls import reverse
 
-from sites.models import CatalogueEntry, GoogleDriveConfig
+from sites.models import CachePolicy, CatalogueEntry, GoogleDriveConfig
 
 LEGACY_SUFFIXES = frozenset(['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp'])
 CURSOR = re.compile(r'(p):([0-9]{1,18})|(l):([^/\x00]{1,255})')
@@ -26,6 +26,8 @@ def page(after=None, limit=20):
     if after and match is None:
         raise ValueError('Invalid cursor')
     entries = playable()
+    if CachePolicy.current().rule == CachePolicy.Rule.FAVOURITES:
+        entries = entries.filter(favourite=True)
     ready = entries.count()
     if ready or (match and match.group(1)):
         if match and match.group(1):

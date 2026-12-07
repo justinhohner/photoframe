@@ -1,7 +1,8 @@
 # ABOUTME: Prepares display-sized JPEG copies of catalogued Drive photos, one photo at a time.
-# ABOUTME: Admits work within the cache budget and disk reserve, and publishes files atomically.
+# ABOUTME: Picks work by the cache policy, within the cache, disk, download and replacement limits.
 import fcntl
 import hashlib
+import math
 import os
 import re
 import shutil
@@ -10,16 +11,17 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Avg, F, Q, Sum
+from django.db.models import Avg, Case, F, OuterRef, Q, Subquery, Sum, Value, When
 from django.utils import timezone
 from googleapiclient.errors import HttpError
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from sites.connections import describe
-from sites.models import CatalogueEntry, GoogleDriveConfig
+from sites.models import CachePolicy, CatalogueEntry, CatalogueSync, DownloadDay, GoogleDriveConfig
 from sites.services import SourceTooLarge
 
 FORMATS = frozenset(['JPEG', 'PNG', 'WEBP', 'GIF', 'BMP', 'TIFF', 'MPO'])
@@ -151,13 +153,78 @@ def render(source, destination, current):
         os.fsync(handle.fileno())
 
 
-def _candidates(current, now):
+def policy_day(now, policy=None):
+    """The date whose allowances apply at this moment; days start at midnight in the policy time zone."""
+    policy = policy or CachePolicy.current()
+    return timezone.localtime(now, ZoneInfo(policy.day_timezone)).date()
+
+
+def _candidates(current, now, policy):
+    """Photos waiting for a copy, in the order the policy prepares them."""
     active = GoogleDriveConfig.objects.filter(site_connection__is_active=True).values('site_connection_id')
     stale = Q(state=CatalogueEntry.State.READY) & ~Q(prepared_settings=fingerprint(current))
+    wanted = Q(state=CatalogueEntry.State.PENDING) | stale
+    if policy.rule != CachePolicy.Rule.GRADUAL:
+        # Rotation brings back photos that were evicted to make room, least recently shown first.
+        wanted |= Q(state=CatalogueEntry.State.EVICTED)
     waiting = Q(retry_after__isnull=False) & Q(retry_after__gt=now)
-    return (CatalogueEntry.objects.filter(available=True, connection_id__in=active)
-            .filter(Q(state=CatalogueEntry.State.PENDING) | stale).exclude(waiting)
-            .order_by('discovered_at', 'id'))
+    entries = CatalogueEntry.objects.filter(available=True, connection_id__in=active).filter(wanted).exclude(waiting)
+    if policy.rule == CachePolicy.Rule.FAVOURITES:
+        entries = entries.filter(favourite=True)
+    order = [Case(When(state=CatalogueEntry.State.EVICTED, then=Value(1)), default=Value(0))]
+    if policy.new_uploads_first:
+        finished = CatalogueSync.objects.filter(connection_id=OuterRef('connection_id')).values('inventory_completed_at')
+        upload = Q(discovered_at__gt=Subquery(finished[:1])) & ~Q(state=CatalogueEntry.State.EVICTED)
+        order.insert(0, Case(When(upload, then=Value(0)), default=Value(1)))
+    return entries.order_by(*order, F('last_shown_at').asc(nulls_first=True), 'discovered_at', 'id')
+
+
+def _eviction_order(policy):
+    """Least valuable copies first: ordinary photos under favourites only, then the longest since shown."""
+    order = [F('last_shown_at').asc(nulls_last=True), 'id']
+    if policy.rule == CachePolicy.Rule.FAVOURITES:
+        order.insert(0, 'favourite')
+    return order
+
+
+def _unprotected(now):
+    return Q(protected_until__isnull=True) | Q(protected_until__lte=now)
+
+
+def _remove(entry, now):
+    """Evict one copy unless playback protected it meanwhile. Returns whether it was removed."""
+    path = prepared_file(entry)
+    changed = CatalogueEntry.objects.filter(pk=entry.pk, prepared_key=entry.prepared_key).filter(
+        _unprotected(now)).update(prepared_key='', prepared_settings='', prepared_bytes=None,
+                                  state=CatalogueEntry.State.EVICTED, updated_at=timezone.now())
+    if changed:
+        path.unlink(missing_ok=True)
+    return bool(changed)
+
+
+def _rotate(entry, current, policy, ledger, now):
+    """Make room for entry by replacing shown photos, within the day's replacement pace."""
+    published = CatalogueEntry.objects.exclude(prepared_key='')
+    percent = policy.daily_replacement_percent
+    allowance = max(1, math.ceil(published.count() * percent / 100)) if percent else 0
+    # Only photos that have been on screen are replaced, so every new copy gets its turn first.
+    victims = published.exclude(pk=entry.pk).filter(_unprotected(now), last_shown_at__isnull=False)
+    while ledger.replacements < allowance:
+        victim = victims.order_by(*_eviction_order(policy)).first()
+        if victim is None:
+            return 'cache full'
+        if _remove(victim, now):
+            DownloadDay.objects.filter(pk=ledger.pk).update(replacements=F('replacements') + 1)
+            ledger.replacements += 1
+        refusal = _admission(entry, current)
+        if refusal != 'cache full':
+            return refusal
+    return 'replacement limit'
+
+
+def _over_allowance(entry, policy, ledger):
+    used, cap = ledger.downloaded_bytes, policy.daily_download_bytes
+    return used >= cap or bool(entry.size and used + entry.size > cap)
 
 
 def _admission(entry, current):
@@ -188,18 +255,12 @@ def evict(now=None):
     removed = 0
     if used <= budget:
         return 0
-    unprotected = Q(protected_until__isnull=True) | Q(protected_until__lte=now)
-    candidates = published.filter(unprotected).order_by(F('last_shown_at').asc(nulls_first=True), 'id')
+    # Photos never shown go last, so a copy prepared moments ago is not thrown away unseen.
+    candidates = published.filter(_unprotected(now)).order_by(*_eviction_order(CachePolicy.current()))
     for entry in candidates.iterator():
         if used <= budget:
             break
-        path = prepared_file(entry)
-        # One conditional update, so a photo playback protects in the meantime is never removed.
-        changed = CatalogueEntry.objects.filter(pk=entry.pk, prepared_key=entry.prepared_key).filter(unprotected).update(
-            prepared_key='', prepared_settings='', prepared_bytes=None, state=CatalogueEntry.State.EVICTED,
-            updated_at=timezone.now())
-        if changed:
-            path.unlink(missing_ok=True)
+        if _remove(entry, now):
             used -= entry.prepared_bytes or 0
             removed += 1
     return removed
@@ -218,24 +279,30 @@ def prepare_next(service_factory, now=None):
             return Outcome('busy')
         now = now or timezone.now()
         current = options()
+        policy = CachePolicy.current()
         evict(now)
-        entry = _candidates(current, now).select_related('connection').first()
+        entry = _candidates(current, now, policy).select_related('connection').first()
         if entry is None:
             return Outcome('idle')
         if entry.size and entry.size > current['max_bytes']:
             return _fail(entry, str(SourceTooLarge(current['max_bytes'])))
         if not SAFE_NAME.fullmatch(entry.drive_id):
             return _fail(entry, 'Unsupported Drive file identity')
+        ledger, _ = DownloadDay.objects.get_or_create(day=policy_day(now, policy))
+        if _over_allowance(entry, policy, ledger):
+            return Outcome('download limit', entry)
         refusal = _admission(entry, current)
+        if refusal == 'cache full' and entry.state != CatalogueEntry.State.READY:
+            refusal = _rotate(entry, current, policy, ledger, now)
         if refusal:
             return Outcome(refusal, entry)
         work = working_directory()
         _empty(work)
         version, recipe = entry.content_version, fingerprint(current)
+        source, output = work / 'source', work / 'output.jpg'
         try:
             configuration = GoogleDriveConfig.objects.get(site_connection_id=entry.connection_id)
             service = service_factory(configuration)
-            source, output = work / 'source', work / 'output.jpg'
             service.stream_file(entry.drive_id, source, current['max_bytes'], current['chunk'])
             render(source, output, current)
             return _publish(entry, version, recipe, output)
@@ -244,6 +311,10 @@ def prepare_next(service_factory, now=None):
         except Exception as error:
             return _retry(entry, now, error)
         finally:
+            if source.exists():
+                # Every byte fetched counts, including partial and failed transfers.
+                DownloadDay.objects.filter(pk=ledger.pk).update(
+                    downloaded_bytes=F('downloaded_bytes') + source.stat().st_size)
             _empty(work)
 
 

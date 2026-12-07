@@ -48,22 +48,22 @@ def test_within_budget_nothing_is_evicted(site):
     assert evict() == 0
 
 
-def test_shrinking_the_budget_evicts_least_recently_shown_first(site, settings):
+def test_shrinking_the_budget_evicts_least_recently_shown_first_and_unseen_last(site, settings):
     now = timezone.now()
     old = ready(site, 'old', shown=now - timedelta(days=3))
     never = ready(site, 'never')
     recent = ready(site, 'recent', shown=now - timedelta(hours=1))
     settings.PHOTOFRAME_CACHE_BYTES = 150
-    path = prepared_file(never)
+    path = prepared_file(recent)
     assert evict(now=now) == 2
-    assert (kept('never'), kept('old'), kept('recent')) == (False, False, True)
+    assert (kept('old'), kept('recent'), kept('never')) == (False, False, True)
     assert not path.exists() and not prepared_file(old).exists()
-    evicted = CatalogueEntry.objects.get(drive_id='never')
+    evicted = CatalogueEntry.objects.get(drive_id='recent')
     assert (evicted.state, evicted.prepared_bytes, evicted.prepared_settings) == (CatalogueEntry.State.EVICTED, None, '')
-    assert prepared_file(recent).exists()
+    assert prepared_file(never).exists()
 
 
-def test_evicted_photos_are_not_prepared_again(site, settings):
+def test_evicted_photos_are_not_downloaded_again_without_room(site, settings):
     ready(site, 'a')
     ready(site, 'b')
     settings.PHOTOFRAME_CACHE_BYTES = 100
@@ -71,7 +71,8 @@ def test_evicted_photos_are_not_prepared_again(site, settings):
 
     def no_drive(configuration):
         raise AssertionError('Drive must not be contacted')
-    assert prepare_next(no_drive).status == 'idle'
+    # The remaining copy has never been shown, so rotation may not replace it yet.
+    assert prepare_next(no_drive).status == 'cache full'
 
 
 def test_the_photo_on_screen_and_the_next_one_are_protected(site, settings, client):
