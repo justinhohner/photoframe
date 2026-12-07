@@ -13,6 +13,7 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parent.parent
+LATEST_SITES_MIGRATION = max(path.stem for path in (ROOT / 'sites/migrations').glob('[0-9][0-9][0-9][0-9]_*.py'))
 SHA = 'a' * 40
 BAD_SHA = 'b' * 40
 
@@ -128,11 +129,11 @@ def reject(apps, schema_editor):
     raise RuntimeError('Intentional deployment migration rejection')
 
 class Migration(migrations.Migration):
-    dependencies = [('sites', '0001_initial')]
+    dependencies = [('sites', LATEST)]
     operations = [migrations.RunPython(reject)]
-'''
+'''.replace('LATEST', repr(LATEST_SITES_MIGRATION))
         result = execute(['/usr/bin/python3', '-c',
-            'from pathlib import Path; Path(' + repr('/var/lib/photoframe-releases/' + BAD_SHA + '/sites/migrations/0002_reject.py') + ').write_text(' + repr(migration) + ')'])
+            'from pathlib import Path; Path(' + repr('/var/lib/photoframe-releases/' + BAD_SHA + '/sites/migrations/9999_reject.py') + ').write_text(' + repr(migration) + ')'])
         assert result.returncode == 0, result.stderr
         result = activate(BAD_SHA)
         assert result.returncode == 1
