@@ -7,7 +7,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from sites.connections import selected_configurations
-from sites.models import CatalogueSync
+from sites.models import CachePolicy, CatalogueSync
 from sites.polling import poll, poll_once
 from sites.services import GoogleDriveService
 
@@ -38,11 +38,11 @@ class Command(BaseCommand):
             if failures:
                 raise CommandError(f'Drive polling failed for {failures} connection(s)')
             return
-        self.stdout.write(f'Polling Drive every {interval:g} seconds')
+        self.stdout.write(f'Polling Drive every {current_interval(interval):g} seconds')
         stop = threading.Event()
         previous = signal.signal(signal.SIGTERM, lambda *_: stop.set())
         try:
-            poll(GoogleDriveService, interval, options['iterations'], stop, connection_id, self.report)
+            poll(GoogleDriveService, lambda: current_interval(interval), options['iterations'], stop, connection_id, self.report)
         finally:
             signal.signal(signal.SIGTERM, previous)
 
@@ -52,3 +52,8 @@ class Command(BaseCommand):
             self.stderr.write(f'{connection.name}: {error}')
         elif status == 'synchronized':
             self.stdout.write(f'{connection.name}: synchronized')
+
+
+def current_interval(fallback):
+    """The admin's sync interval when set, otherwise the interval the service was started with."""
+    return float(CachePolicy.current().sync_interval_seconds or fallback)
