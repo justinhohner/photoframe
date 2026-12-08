@@ -34,7 +34,7 @@ jobs:
         run: python -m pytest -q --cov-fail-under=90
       - name: Package the committed application
         run: |
-          git archive --format=tar --output="photoframe-${GITHUB_SHA}.tar" HEAD -- manage.py authenticate.py requirements.txt photoframe sites display
+          git archive --format=tar --output="photoframe-${GITHUB_SHA}.tar" HEAD -- manage.py requirements.txt photoframe sites display
           sha256sum "photoframe-${GITHUB_SHA}.tar" >"photoframe-${GITHUB_SHA}.tar.sha256"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
