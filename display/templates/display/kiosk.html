@@ -137,14 +137,14 @@
 </head>
 <body>
     <div class="kiosk-container" id="kiosk" data-playlist="{{ playlist_url }}"
-         data-slide-seconds="{{ slide_seconds }}" data-poll-seconds="{{ poll_seconds }}">
+         data-slide-seconds="{{ slide_seconds }}" data-poll-seconds="{{ poll_seconds }}" data-csrf="{{ csrf_token }}">
         <div class="image-container">
             <img alt="Photo" class="photo-frame hidden">
             <img alt="Photo" class="photo-frame hidden">
         </div>
         <div class="no-images" id="waiting" hidden>
             <h2>Waiting for photos</h2>
-            <p>Photos appear here as soon as the first one is ready.</p>
+            <p>Photos appear here as soon as the first one is ready. Hidden photos can be shown again from the photo library in admin.</p>
         </div>
 
         <div class="controls" id="controls">
@@ -172,14 +172,34 @@
                 this.shownUrl = null;
                 this.isPaused = false;
                 this.timer = null;
-                this.hiddenImages = new Set(JSON.parse(localStorage.getItem('hiddenPhotos') || '[]'));
+                this.csrf = root.dataset.csrf;
                 this.waiting = document.getElementById('waiting');
                 this.controls = document.getElementById('controls');
                 this.pauseBtn = document.getElementById('pauseBtn');
                 this.statusIndicator = document.getElementById('statusIndicator');
                 this.statusText = document.getElementById('statusText');
                 this.initControls();
+                this.migrateHiddenPhotos();
                 this.advance();
+            }
+
+            // Earlier versions kept hidden photos in this browser only; hide them everywhere, then forget them.
+            migrateHiddenPhotos() {
+                let saved = [];
+                try {
+                    const parsed = JSON.parse(localStorage.getItem('hiddenPhotos') || '[]');
+                    if (Array.isArray(parsed)) saved = parsed.filter(url => typeof url === 'string');
+                } catch (error) {
+                    console.warn('Ignoring unreadable hidden photo list');
+                }
+                try { localStorage.removeItem('hiddenPhotos'); } catch (error) { /* storage unavailable */ }
+                saved.filter(url => /^\/prepared\/[0-9]+\/[A-Za-z0-9_-]+\/$/.test(url)).forEach(url => this.sendHide(url));
+            }
+
+            sendHide(url) {
+                return fetch(`${url}hide/`, {method: 'POST', headers: {'X-CSRFToken': this.csrf}, credentials: 'same-origin'})
+                    .then(response => response.ok || response.status === 404)
+                    .catch(() => false);
             }
 
             async fetchPage() {
@@ -189,8 +209,7 @@
                 if (!response.ok) throw new Error(`Playlist request failed: ${response.status}`);
                 const page = await response.json();
                 this.cursor = page.next;
-                const urls = page.photos.map(photo => photo.url).filter(url => !this.hiddenImages.has(url));
-                this.queue.push(...urls);
+                this.queue.push(...page.photos.map(photo => photo.url));
                 return page.photos.length;
             }
 
@@ -232,8 +251,14 @@
                 } catch (error) {
                     console.warn(error.message);
                 }
-                if (this.shownUrl === null) this.waiting.hidden = false;
+                if (this.shownUrl === null) this.showWaiting();
                 this.schedule(url === null ? this.pollMs : this.slideMs);
+            }
+
+            showWaiting() {
+                this.images.forEach(image => { image.classList.replace('visible', 'hidden'); image.removeAttribute('src'); });
+                this.shownUrl = null;
+                this.waiting.hidden = false;
             }
 
             show(next, url) {
@@ -280,12 +305,16 @@
                 }, 2000);
             }
 
-            hideCurrentImage() {
+            async hideCurrentImage() {
                 if (this.shownUrl === null) return;
-                this.hiddenImages.add(this.shownUrl);
-                localStorage.setItem('hiddenPhotos', JSON.stringify([...this.hiddenImages]));
+                const url = this.shownUrl;
+                if (!await this.sendHide(url)) return this.showStatus('Could not hide this photo');
+                this.queue = this.queue.filter(queued => queued !== url);
                 this.showStatus('Hidden');
-                this.advance();
+                // A hidden photo never stays on screen, even when it was the last one to show.
+                this.shownUrl = null;
+                await this.advance();
+                if (this.shownUrl === null) this.showWaiting();
             }
         }
 

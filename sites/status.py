@@ -29,7 +29,7 @@ def cache_status(now=None):
     counts = entries.aggregate(
         known=Count('id'), pending=Count('id', filter=Q(state=State.PENDING)), stale=Count('id', filter=stale),
         failed=Count('id', filter=Q(state=State.FAILED)), evicted=Count('id', filter=Q(state=State.EVICTED)),
-        retrying=Count('id', filter=Q(retry_after__gt=now)), favourites=Count('id', filter=Q(favourite=True)),
+        retrying=Count('id', filter=Q(retry_after__gt=now)), favourites=Count('id', filter=Q(favourite=True)), hidden=Count('id', filter=Q(hidden=True)),
         sized=Count('id', filter=Q(size__isnull=False)), remote=Sum('size'))
     queued = counts['pending'] + counts['stale']
     root = Path(settings.DATA_DIR)
@@ -43,7 +43,7 @@ def cache_status(now=None):
                   'average': average, 'average_observed': observed},
         'queue': {'waiting': queued, 'estimated_bytes': queued * average, 'failed': counts['failed'],
                   'evicted': counts['evicted'], 'retrying': counts['retrying']},
-        'catalogue': {'known': counts['known'], 'favourites': counts['favourites'],
+        'catalogue': {'known': counts['known'], 'favourites': counts['favourites'], 'hidden': counts['hidden'],
                       'remote_bytes': counts['remote'] or 0, 'sizes_known': counts['sized'],
                       'complete': _inventory_complete(), 'metadata_bytes': _size(database)},
         'disk': {'free': free, 'reserve': current['reserve_bytes'],

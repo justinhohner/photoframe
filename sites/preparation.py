@@ -181,7 +181,8 @@ def _candidates(current, now, policy):
         # Rotation brings back photos that were evicted to make room, least recently shown first.
         wanted |= Q(state=CatalogueEntry.State.EVICTED)
     waiting = Q(retry_after__isnull=False) & Q(retry_after__gt=now)
-    entries = CatalogueEntry.objects.filter(available=True, connection_id__in=active).filter(wanted).exclude(waiting)
+    entries = (CatalogueEntry.objects.filter(available=True, hidden=False, connection_id__in=active)
+               .filter(wanted).exclude(waiting))
     if policy.rule == CachePolicy.Rule.FAVOURITES:
         entries = entries.filter(favourite=True)
     order = [Case(When(state=CatalogueEntry.State.EVICTED, then=Value(1)), default=Value(0))]
@@ -193,11 +194,11 @@ def _candidates(current, now, policy):
 
 
 def _eviction_order(policy):
-    """Least valuable copies first: ordinary photos under favourites only, then the longest since shown."""
+    """Least valuable copies first: hidden photos, ordinary ones under favourites only, then the longest since shown."""
     order = [F('last_shown_at').asc(nulls_last=True), 'id']
     if policy.rule == CachePolicy.Rule.FAVOURITES:
         order.insert(0, 'favourite')
-    return order
+    return [F('hidden').desc()] + order
 
 
 def _unprotected(now):

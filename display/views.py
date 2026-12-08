@@ -3,13 +3,14 @@
 from datetime import timedelta
 
 from django.conf import settings
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_POST, require_safe
 
 from display.playlist import page, playable
+from sites.models import CatalogueEntry
 from sites.preparation import prepared_file, prepared_root
 
 
@@ -57,3 +58,12 @@ def prepared_view(request, identity, key):
         raise Http404 from None
     response['Cache-Control'] = 'max-age=31536000, immutable'
     return response
+
+
+@require_POST
+def hide_view(request, identity, key):
+    """Hide a photo on every screen. Staff can show it again from the photo library in admin."""
+    changed = CatalogueEntry.objects.filter(pk=identity, prepared_key=key).exclude(prepared_key='').update(hidden=True)
+    if not changed:
+        raise Http404
+    return HttpResponse(status=204)
