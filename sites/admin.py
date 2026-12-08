@@ -105,6 +105,7 @@ def status_table(status):
                                'known size; these stay in Drive and are not all on the frame'),
         ('Local catalogue database', _size(catalogue['metadata_bytes'])),
         ('Favourites', f"{catalogue['favourites']} marked"),
+        ('Hidden', f"{catalogue['hidden']} photos never shown"),
         ('Free disk space', f"{_size(disk['free'])}, keeping {_size(disk['reserve'])} free, "
                             f"{_size(disk['headroom'])} headroom"),
         ('Downloaded today', f"{_size(today['downloaded'])} of {_size(today['cap'])}"),
@@ -126,7 +127,7 @@ def status_table(status):
 class CatalogueEntryForm(forms.ModelForm):
     class Meta:
         model = CatalogueEntry
-        fields = ['favourite']
+        fields = ['favourite', 'hidden']
 
     def clean_favourite(self):
         favourite = self.cleaned_data['favourite']
@@ -158,15 +159,15 @@ def _last_favourites(unmarking):
 class CatalogueEntryAdmin(admin.ModelAdmin):
     """The photo library as catalogued from Drive. Only the favourite mark can be changed here."""
     form = CatalogueEntryForm
-    list_display = ['preview', 'name', 'connection', 'state', 'favourite', 'last_shown_at']
+    list_display = ['preview', 'name', 'connection', 'state', 'favourite', 'hidden', 'last_shown_at']
     list_display_links = ['name']
-    list_editable = ['favourite']
-    list_filter = ['favourite', 'state', 'connection']
+    list_editable = ['favourite', 'hidden']
+    list_filter = ['favourite', 'hidden', 'state', 'connection']
     search_fields = ['name']
     list_per_page = 50
     list_select_related = ['connection']
-    actions = ['mark_favourite', 'unmark_favourite']
-    fields = ['preview', 'name', 'connection', 'state', 'favourite', 'error', 'last_shown_at', 'content_changed_at']
+    actions = ['mark_favourite', 'unmark_favourite', 'hide_photos', 'show_photos']
+    fields = ['preview', 'name', 'connection', 'state', 'favourite', 'hidden', 'error', 'last_shown_at', 'content_changed_at']
     readonly_fields = ['preview', 'name', 'connection', 'state', 'error', 'last_shown_at', 'content_changed_at']
 
     def get_queryset(self, request):
@@ -210,6 +211,14 @@ class CatalogueEntryAdmin(admin.ModelAdmin):
     def mark_favourite(self, request, queryset):
         count = queryset.update(favourite=True)
         messages.success(request, f'Marked {count} favourite(s)')
+
+    @admin.action(description='Hide selected photos on every screen')
+    def hide_photos(self, request, queryset):
+        messages.success(request, f'Hid {queryset.update(hidden=True)} photo(s)')
+
+    @admin.action(description='Show selected hidden photos again')
+    def show_photos(self, request, queryset):
+        messages.success(request, f'Showing {queryset.update(hidden=False)} photo(s) again')
 
     @admin.action(description='Remove selected photos from favourites')
     def unmark_favourite(self, request, queryset):

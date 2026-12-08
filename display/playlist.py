@@ -12,7 +12,7 @@ CURSOR = re.compile(r'p:([0-9]{1,18})')
 def playable():
     """Catalogue entries with a published display copy on an active connection."""
     active = GoogleDriveConfig.objects.filter(site_connection__is_active=True).values('site_connection_id')
-    return CatalogueEntry.objects.filter(available=True, connection_id__in=active).exclude(prepared_key='')
+    return CatalogueEntry.objects.filter(available=True, hidden=False, connection_id__in=active).exclude(prepared_key='')
 
 
 def page(after=None, limit=20):

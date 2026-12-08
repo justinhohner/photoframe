@@ -1,5 +1,5 @@
 # ABOUTME: Drives the web kiosk in real Chrome against the running application and real JPEG files.
-# ABOUTME: Covers the waiting state, the first ready photo, bounded DOM and requests, and bad images.
+# ABOUTME: Covers waiting, first photo, bounded requests, bad images, hiding everywhere and broken storage.
 import io
 import time
 
@@ -97,4 +97,65 @@ def test_a_bad_image_is_skipped(live_server, site, page):
         time.sleep(0.2)
     assert f'/prepared/{good.id}/{good.prepared_key}/' in sources
     assert f'/prepared/{bad.id}/{bad.prepared_key}/' not in sources
+    assert page.errors == []
+
+
+def wait_for(condition, seconds=10):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.2)
+    return False
+
+
+def press(page, button):
+    page.mouse.move(10, 10)
+    page.mouse.move(20, 20)
+    page.click(f'#{button}')
+
+
+def test_unreadable_browser_storage_does_not_stop_the_kiosk(live_server, site, page):
+    from playwright.sync_api import expect
+    entry = ready(site, 'photo', jpeg((0, 120, 0)))
+    page.add_init_script("localStorage.setItem('hiddenPhotos', '{not json')")
+    page.goto(live_server.url + '/kiosk/')
+    expect(page.locator('img.photo-frame.visible')).to_have_attribute('src', f'/prepared/{entry.id}/{entry.prepared_key}/', timeout=10000)
+    assert page.evaluate("localStorage.getItem('hiddenPhotos')") is None
+    assert page.errors == []
+
+
+def test_photos_hidden_in_this_browser_before_are_hidden_everywhere(live_server, site, page):
+    old = ready(site, 'old', jpeg((120, 0, 0)))
+    kept = ready(site, 'kept', jpeg((0, 0, 120)))
+    page.add_init_script(f"localStorage.setItem('hiddenPhotos', JSON.stringify(['/prepared/{old.id}/{old.prepared_key}/', '/admin/']))")
+    page.goto(live_server.url + '/kiosk/')
+    assert wait_for(lambda: CatalogueEntry.objects.get(pk=old.pk).hidden)
+    assert not CatalogueEntry.objects.get(pk=kept.pk).hidden
+    assert page.evaluate("localStorage.getItem('hiddenPhotos')") is None
+    assert page.errors == []
+
+
+def test_hiding_the_last_photo_takes_it_off_the_screen(live_server, site, page):
+    from playwright.sync_api import expect
+    entry = ready(site, 'only', jpeg((90, 90, 0)))
+    page.goto(live_server.url + '/kiosk/')
+    expect(page.locator('img.photo-frame.visible')).to_have_count(1, timeout=10000)
+    page.wait_for_load_state('networkidle')
+    press(page, 'hideBtn')
+    expect(page.get_by_text('Waiting for photos')).to_be_visible(timeout=10000)
+    expect(page.locator('img.photo-frame.visible')).to_have_count(0)
+    assert CatalogueEntry.objects.get(pk=entry.pk).hidden
+    assert page.errors == []
+
+
+def test_controls_work_with_an_empty_library(live_server, site, page):
+    from playwright.sync_api import expect
+    page.goto(live_server.url + '/kiosk/')
+    expect(page.get_by_text('Waiting for photos')).to_be_visible()
+    page.wait_for_load_state('networkidle')
+    for button in ('skipBtn', 'hideBtn', 'pauseBtn', 'pauseBtn'):
+        press(page, button)
+    page.wait_for_load_state('networkidle')
+    expect(page.get_by_text('Waiting for photos')).to_be_visible()
     assert page.errors == []

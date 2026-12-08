@@ -99,6 +99,7 @@ class CatalogueEntry(models.Model):
     last_shown_at = models.DateTimeField(null=True, blank=True)
     protected_until = models.DateTimeField(null=True, blank=True)
     favourite = models.BooleanField(default=False)
+    hidden = models.BooleanField(default=False, help_text='Never shown on any screen, and not downloaded')
     inventory_generation = models.PositiveIntegerField(default=0)
     discovered_at = models.DateTimeField(auto_now_add=True)
     content_changed_at = models.DateTimeField()
