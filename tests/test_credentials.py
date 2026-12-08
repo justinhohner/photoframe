@@ -8,7 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 
 
-ENDPOINTS = ['authenticate', 'test-connection', 'upload-credentials', 'clear-token']
+ENDPOINTS = ['sign-in', 'test-connection', 'upload-credentials', 'clear-token']
 
 
 @pytest.fixture
@@ -57,7 +57,7 @@ def administrator(db):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('endpoint', ['authenticate', 'upload-credentials', 'clear-token'])
+@pytest.mark.parametrize('endpoint', ['sign-in', 'test-connection', 'upload-credentials', 'clear-token'])
 def test_mutations_reject_get(config, client, administrator, endpoint, caplog):
     client.force_login(administrator)
     response = client.get(f'/sites/{endpoint}/{config.pk}/')
@@ -66,7 +66,7 @@ def test_mutations_reject_get(config, client, administrator, endpoint, caplog):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('endpoint', ['authenticate', 'upload-credentials', 'clear-token'])
+@pytest.mark.parametrize('endpoint', ['sign-in', 'test-connection', 'upload-credentials', 'clear-token'])
 def test_mutations_require_csrf(config, administrator, endpoint, caplog):
     client = Client(enforce_csrf_checks=True)
     client.force_login(administrator)
@@ -117,7 +117,7 @@ def test_admin_renders_csrf_forms_and_upload_script(config, client, administrato
     response = client.get(f'/admin/sites/googledriveconfig/{config.pk}/change/')
     assert response.status_code == 200
     html = response.content.decode()
-    assert f'action="/sites/authenticate/{config.pk}/" method="post"' in html
+    assert f'action="/sites/sign-in/{config.pk}/" method="post"' in html
     assert f'action="/sites/clear-token/{config.pk}/" method="post"' in html
     assert f'/sites/upload-credentials/{config.pk}/' in html
     assert f'/sites/test-connection/{config.pk}/' in html
@@ -156,16 +156,16 @@ def test_upload_does_not_disclose_filesystem_errors(config, client, administrato
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize('endpoint', ['authenticate', 'test-connection'])
+@pytest.mark.parametrize('endpoint', ['sign-in', 'test-connection'])
 def test_authorized_request_with_missing_credentials(config, client, administrator, tmp_path, settings, endpoint):
     from django.contrib.messages import get_messages
     settings.BASE_DIR = tmp_path
     client.force_login(administrator)
     response = client.post(f'/sites/{endpoint}/{config.pk}/')
-    if endpoint == 'authenticate':
+    if endpoint == 'sign-in':
         assert response.status_code == 302
         assert [str(message) for message in get_messages(response.wsgi_request)] == [
-            'Authentication failed: Credentials file not found'
+            "Upload this connection's Google client file first"
         ]
     else:
         assert response.json() == {'success': False, 'error': 'Credentials file not found'}

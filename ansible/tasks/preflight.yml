@@ -76,7 +76,6 @@
       - --untracked-files=no
       - --
       - manage.py
-      - authenticate.py
       - requirements.txt
       - photoframe
       - sites

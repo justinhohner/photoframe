@@ -54,7 +54,7 @@ This Python Django 5.2 project to display and manage access to images. Access to
 - Startup runs migrations and collects admin static assets, then starts Gunicorn as UID 10001. Persistent `/app/data` must be writable by that service user. Existing volume ownership needs verification during installation.
 - Provision the administrator after migrations using `python manage.py provision_admin`, supplying the generated password through standard input. The command preserves an existing administrator password; `--reset-password` explicitly replaces it. Installation must not silently retain `admin123`.
 - The installer must generate a cryptographically random administrator password at installation and save it in personal account `my.1password.com`, Private vault, item title `photoframe admin`. Pass the password through standard input and suppress secret output. Reuse the saved password on repeat installation; do not create a vault entry for an uninstalled instance. Fail installation if vault persistence fails.
-- Google authentication uses the standalone `authenticate.py` script and private `data/token.json` storage. Pickle tokens are never loaded; authenticate again to obtain JSON credentials. Back up the database and protect OAuth credentials before deployment.
+- Google sign-in happens from each connection's admin page (sites/signin.py), saving private per-connection JSON tokens. Pickle tokens are never loaded; authenticate again to obtain JSON credentials. Back up the database and protect OAuth credentials before deployment.
 - Hardware and OS identification are being handled by Justin. Check the installed OS, architecture, and supported upgrade path before an installer changes OS releases.
 
 ## Validation commands

@@ -61,14 +61,6 @@ def test_service_loads_json_token_without_network(config, tmp_path, settings):
     assert service.service is not None
 
 
-def test_service_rejects_invalid_client_configuration(config, tmp_path, settings):
-    from sites.credentials import client_path, save_private_file
-    settings.BASE_DIR = tmp_path
-    save_private_file(client_path(config.site_connection_id), b'{}')
-    with pytest.raises(ValueError, match='installed-application OAuth client'):
-        GoogleDriveService(config)
-
-
 @pytest.mark.parametrize('field', ['auth_uri', 'token_uri'])
 def test_client_configuration_rejects_untrusted_endpoint(field):
     from sites.credentials import validate_client_config

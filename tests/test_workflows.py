@@ -39,17 +39,8 @@ def test_connection_endpoint_reports_folder_count(configuration, drive, admin_cl
     from sites import views
     service, _ = drive
     monkeypatch.setattr(views, 'GoogleDriveService', lambda configuration: service)
-    response = admin_client.get(f'/sites/test-connection/{configuration.pk}/')
+    response = admin_client.post(f'/sites/test-connection/{configuration.pk}/')
     assert response.json() == {'success': True, 'folders': 1, 'message': 'Found 1 folders'}
-
-
-def test_authentication_endpoint_accepts_valid_token(configuration, token, admin_client):
-    from django.contrib.messages import get_messages
-    response = admin_client.post(f'/sites/authenticate/{configuration.pk}/')
-    assert response.status_code == 302
-    assert [str(message) for message in get_messages(response.wsgi_request)] == [
-        'Google Drive authentication successful!'
-    ]
 
 
 def test_admin_lists_authentication_status(configuration, token, admin_client):

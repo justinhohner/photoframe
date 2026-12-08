@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% comment %}
+ABOUTME: Two-step Google sign-in for one Drive connection: approve in Google, then paste the returned address.
+ABOUTME: The address carries a one-time code that the frame exchanges for this connection's saved sign-in.
+{% endcomment %}
+{% block content %}
+<div id="content-main">
+  <h2>Sign in {{ config.site_connection.name }} to Google</h2>
+  <ol>
+    <li>
+      <p><a class="button" id="consent" href="{{ consent_url }}" target="_blank" rel="noopener noreferrer">Open Google sign-in</a></p>
+      <p>Choose the Google account that owns the photos and allow read-only access to Drive.</p>
+    </li>
+    <li>
+      <p>Google then opens a page at <code>http://localhost</code> that will not load. That is expected.
+         Copy the whole address from that tab's address bar and paste it here.</p>
+      <form action="{% url 'finish_sign_in' config.pk %}" method="post">
+        {% csrf_token %}
+        <p><textarea name="address" id="address" rows="4" cols="80" required
+                     placeholder="http://localhost/?state=...&amp;code=..."></textarea></p>
+        <p><button type="submit" class="button default">Finish sign-in</button>
+           <a href="{% url 'admin:sites_googledriveconfig_change' config.pk %}">Cancel</a></p>
+      </form>
+    </li>
+  </ol>
+  <p>This link works once and expires in 15 minutes.</p>
+</div>
+{% endblock %}

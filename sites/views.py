@@ -1,10 +1,14 @@
-from django.shortcuts import get_object_or_404, redirect
+# ABOUTME: Staff-only views for a Drive connection: client upload, Google sign-in, connection test, sign-out.
+# ABOUTME: None of them run on page loads; each is an explicit POST with CSRF protection.
+from django.shortcuts import get_object_or_404, redirect, render
 from django.contrib import messages
 from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.views.decorators.http import require_POST
 from functools import wraps
+from sites import signin
+from sites.connections import describe
 from sites.services import GoogleDriveService
 from sites.models import GoogleDriveConfig
 from sites.credentials import client_path, save_private_file, token_path, validate_client_config
@@ -28,30 +32,41 @@ def configuration(config_id):
 
 @configuration_access
 @require_POST
-def authenticate_google_drive(request, config_id):
-    """Authenticate one connection with its own OAuth client and token"""
+def start_sign_in(request, config_id):
+    """Begin signing one connection in to Google: show the consent link and a box for the returned address."""
     config = configuration(config_id)
     try:
-        GoogleDriveService(config)
-        messages.success(request, 'Google Drive authentication successful!')
-    except Exception as e:
-        messages.error(request, f'Authentication failed: {str(e)}')
+        url = signin.start(request.session, config.site_connection_id)
+    except signin.SignInError as error:
+        messages.error(request, str(error))
+        return redirect('admin:sites_googledriveconfig_change', config.pk)
+    return render(request, 'admin/sites/sign_in.html', {'config': config, 'consent_url': url, 'title': 'Sign in to Google'})
+
+
+@configuration_access
+@require_POST
+def finish_sign_in(request, config_id):
+    """Save the connection's sign-in from the localhost address Google returned."""
+    config = configuration(config_id)
+    try:
+        signin.finish(request.session, config.site_connection_id, request.POST.get('address', ''))
+    except signin.SignInError as error:
+        messages.error(request, f'Sign-in failed: {error}')
+    else:
+        messages.success(request, 'Signed in to Google. Drive sync picks this up on its next check.')
     return redirect('admin:sites_googledriveconfig_change', config.pk)
 
 
 @configuration_access
+@require_POST
 def test_connection(request, config_id):
-    """Test one connection's Google Drive access via AJAX"""
+    """Check one connection's Drive access on request; it refreshes the sign-in but never starts one."""
     config = configuration(config_id)
     try:
         folders = GoogleDriveService(config).list_folders(config.folder_id)
-        return JsonResponse({
-            'success': True,
-            'folders': len(folders),
-            'message': f'Found {len(folders)} folders'
-        })
-    except Exception as e:
-        return JsonResponse({'success': False, 'error': str(e)})
+    except Exception as error:
+        return JsonResponse({'success': False, 'error': describe(error)})
+    return JsonResponse({'success': True, 'folders': len(folders), 'message': f'Found {len(folders)} folders'})
 
 
 @configuration_access

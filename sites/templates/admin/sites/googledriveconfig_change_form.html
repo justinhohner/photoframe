@@ -67,20 +67,20 @@
 <div class="upload-section">
     <h3>Quick Actions</h3>
     <p>
-        <form action="{% url 'authenticate_google_drive' original.pk %}" method="post">
+        <form action="{% url 'start_sign_in' original.pk %}" method="post">
             {% csrf_token %}
-            <button type="submit" class="button">Authenticate Google Drive</button>
+            <button type="submit" class="button">Sign in with Google</button>
         </form>
         <form action="{% url 'clear_token' original.pk %}" method="post">
             {% csrf_token %}
-            <button type="submit" class="button deletelink">Clear Token</button>
+            <button type="submit" class="button deletelink">Sign out</button>
         </form>
         <a href="/admin/sites/siteconnection/" class="button">Manage Connections</a>
     </p>
 </div>
 {% else %}
 <div class="upload-section">
-    <p>Save this configuration first, then upload its credentials and authenticate it.</p>
+    <p>Save this configuration first, then upload its Google client file and sign in.</p>
 </div>
 {% endif %}
 {% endblock %}
@@ -94,7 +94,8 @@ django.jQuery(document).ready(function($) {
     const fileInput = $('#credentialsFile');
     const uploadResult = $('#uploadResult');
     $('#test-connection').on('click', function() {
-        $.getJSON("{% url 'test_connection' original.pk %}")
+        $.post("{% url 'test_connection' original.pk %}",
+               {csrfmiddlewaretoken: document.querySelector('[name=csrfmiddlewaretoken]').value})
             .done(function(data) {
                 $('#test-result').text(data.success ? data.message : data.error);
             })

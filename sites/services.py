@@ -1,10 +1,15 @@
-import json
+# ABOUTME: Reads one Google Drive connection's folders, catalogue metadata and file contents.
+# ABOUTME: Uses the connection's saved sign-in only; interactive sign-in happens in admin (sites/signin.py).
 import os
+
+from django.conf import settings
 from googleapiclient.discovery import build
-from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
-from sites.credentials import (client_path, load_token, save_token, token_path,
-                               validate_client_config)
+from sites.credentials import client_path, load_token, save_token, token_path
+
+
+class NotSignedIn(ValueError):
+    """The connection has no usable Google sign-in; staff must sign in from admin."""
 
 
 class SourceTooLarge(ValueError):
@@ -25,31 +30,25 @@ class GoogleDriveService:
         self._authenticate()
 
     def _authenticate(self):
-        creds = None
+        """Load this connection's saved sign-in, refreshing it if needed. Never starts an interactive sign-in."""
         connection_id = self.config.site_connection_id
         token = token_path(connection_id)
-        client = client_path(connection_id)
-
-        if token.exists():
+        if not token.exists():
+            if not client_path(connection_id).exists():
+                raise ValueError('Credentials file not found')
+            raise NotSignedIn('Not signed in to Google; sign in from this connection\'s admin page')
+        try:
             creds = load_token(token)
-
-        if not creds or not creds.valid:
-            if creds and creds.expired and creds.refresh_token:
-                creds.refresh(Request())
-            else:
-                if not client.exists():
-                    raise ValueError("Credentials file not found")
-                try:
-                    with open(client) as source:
-                        config = validate_client_config(json.load(source))
-                    flow = InstalledAppFlow.from_client_config(config, self.SCOPES)
-                    creds = flow.run_local_server(port=8080)
-                except Exception as e:
-                    raise ValueError(f"Authentication failed: {str(e)}. "
-                                     "Authenticate this connection with authenticate.py first.")
-
+        except ValueError:
+            raise NotSignedIn('The saved Google sign-in is unreadable; sign in again from the admin page') from None
+        override = getattr(settings, 'PHOTOFRAME_GOOGLE_TOKEN_URI', None)
+        if override:
+            creds._token_uri = override  # Tests only: refresh against a local fake instead of Google.
+        if not creds.valid:
+            if not (creds.expired and creds.refresh_token):
+                raise NotSignedIn('Google sign-in is no longer valid; sign in again from the admin page')
+            creds.refresh(Request())
             save_token(token, creds)
-
         self.service = build('drive', 'v3', credentials=creds)
 
     def list_folders(self, folder_id=None):

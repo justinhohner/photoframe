@@ -104,17 +104,15 @@ def test_clear_token_affects_only_selected_connection(admin_client, settings):
     assert token_path(work.site_connection_id).exists()
 
 
-@pytest.mark.parametrize('endpoint', ['authenticate', 'test-connection', 'upload-credentials', 'clear-token'])
-def test_unknown_configuration_is_not_found(admin_client, endpoint):
-    assert admin_client.post(f'/sites/{endpoint}/999/').status_code == 404
+@pytest.mark.parametrize('url', ['/sites/sign-in/999/', '/sites/sign-in/999/finish/', '/sites/test-connection/999/',
+                                 '/sites/upload-credentials/999/', '/sites/clear-token/999/'])
+def test_unknown_configuration_is_not_found(admin_client, url):
+    assert admin_client.post(url).status_code == 404
 
 
 def test_inactive_connection_endpoints_report_inactive(admin_client, settings):
-    from django.contrib.messages import get_messages
     paused = connect('Paused', active=False)
-    response = admin_client.post(f'/sites/authenticate/{paused.pk}/')
-    assert [str(m) for m in get_messages(response.wsgi_request)] == ['Authentication failed: Connection is inactive']
-    response = admin_client.get(f'/sites/test-connection/{paused.pk}/')
+    response = admin_client.post(f'/sites/test-connection/{paused.pk}/')
     assert response.json() == {'success': False, 'error': 'Connection is inactive'}
 
 

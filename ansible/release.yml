@@ -48,7 +48,7 @@
       block:
         - name: Archive admitted source revision
           ansible.builtin.command:
-            argv: [git, '-C', '{{ playbook_dir }}/..', archive, '--format=tar', '--output={{ release_staging.path }}/application.tar', '{{ photoframe_revision }}', '--', manage.py, authenticate.py, requirements.txt, photoframe, sites, display]
+            argv: [git, '-C', '{{ playbook_dir }}/..', archive, '--format=tar', '--output={{ release_staging.path }}/application.tar', '{{ photoframe_revision }}', '--', manage.py, requirements.txt, photoframe, sites, display]
           delegate_to: localhost
           changed_when: false
         - name: Extract runtime files as deployment user

@@ -82,7 +82,6 @@
           - "{{ photoframe_commit.stdout | trim }}"
           - --
           - manage.py
-          - authenticate.py
           - requirements.txt
           - photoframe
           - sites
