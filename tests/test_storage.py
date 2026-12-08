@@ -10,37 +10,6 @@ from google.oauth2.credentials import Credentials
 from sites.services import GoogleDriveService
 
 
-@pytest.mark.parametrize('filename', ['../token.pickle', '../outside.jpg', 'absolute', 'nested/photo.jpg'])
-def test_download_confined_to_image_cache(drive, tmp_path, filename):
-    service, _ = drive
-    target = tmp_path / 'outside.jpg' if filename == 'absolute' else tmp_path / 'data' / 'images' / filename
-    with pytest.raises(ValueError, match='image cache'):
-        service.download_file('photo', target)
-    assert not target.exists()
-
-
-def test_download_rejects_symlink(drive, tmp_path):
-    service, _ = drive
-    cache = tmp_path / 'data' / 'images'
-    cache.mkdir(parents=True)
-    outside = tmp_path / 'outside.jpg'
-    outside.write_bytes(b'private')
-    target = cache / 'photo.jpg'
-    target.symlink_to(outside)
-    with pytest.raises(ValueError, match='image cache'):
-        service.download_file('photo', target)
-    assert outside.read_bytes() == b'private'
-
-
-def test_download_image(drive, tmp_path):
-    service, payload = drive
-    target = tmp_path / 'data' / 'images' / 'photo.jpg'
-    assert service.download_file('photo', target) == target
-    assert target.read_bytes() == payload
-    assert target.stat().st_mode & 0o777 == 0o600
-    assert list(target.parent.iterdir()) == [target]
-
-
 def test_token_round_trip(tmp_path):
     from sites.credentials import load_token, save_token
     path = tmp_path / 'token.json'
@@ -127,22 +96,3 @@ def test_list_folders_uses_root_and_selected_folder(drive):
     service, _ = drive
     assert service.list_folders() == [{'id': 'nested', 'name': 'Nested'}]
     assert service.list_folders('nested') == []
-
-
-def test_list_images_includes_nested_folders(drive):
-    service, _ = drive
-    images = service.list_images('root', include_subfolders=True)
-    assert [image['id'] for image in images] == ['root-photo', 'nested-photo']
-    assert [image['id'] for image in service.list_images('root')] == ['root-photo']
-
-
-def test_download_failure_preserves_cached_file(drive, tmp_path):
-    service, _ = drive
-    path = tmp_path / 'data' / 'images' / 'photo.jpg'
-    path.parent.mkdir(parents=True)
-    path.write_bytes(b'complete photo')
-    with pytest.raises(HttpError) as error:
-        service.download_file('missing', path)
-    assert error.value.resp.status == 404
-    assert path.read_bytes() == b'complete photo'
-    assert list(path.parent.iterdir()) == [path]

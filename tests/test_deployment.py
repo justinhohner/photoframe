@@ -98,7 +98,7 @@ def test_provision_admin_applies_password_validation():
     assert not User.objects.exists()
 
 
-@pytest.mark.parametrize('name', ['download_images', 'test_drive'])
+@pytest.mark.parametrize('name', ['test_drive'])
 @pytest.mark.django_db
 def test_commands_report_missing_configuration(name):
     output = StringIO()
@@ -106,7 +106,7 @@ def test_commands_report_missing_configuration(name):
     assert output.getvalue().strip() == 'No active Google Drive connections'
 
 
-@pytest.mark.parametrize('name', ['download_images', 'test_drive'])
+@pytest.mark.parametrize('name', ['test_drive'])
 @pytest.mark.django_db
 def test_commands_report_missing_credentials(name, tmp_path, settings):
     from sites.models import GoogleDriveConfig, SiteConnection

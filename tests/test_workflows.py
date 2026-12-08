@@ -26,26 +26,6 @@ def token(tmp_path, settings, configuration):
     save_token(token_path(configuration.site_connection_id), credentials)
 
 
-def test_download_command_saves_images_and_reuses_complete_cache(configuration, drive, tmp_path, monkeypatch):
-    from sites.management.commands import download_images
-    service, payload = drive
-    monkeypatch.setattr(download_images, 'GoogleDriveService', lambda configuration: service)
-    output = StringIO()
-    call_command('download_images', stdout=output)
-    cache = tmp_path / 'data' / 'images'
-    assert sorted(path.name for path in cache.iterdir()) == ['nested-photo.jpg', 'root-photo.jpg']
-    assert all(path.read_bytes() == payload for path in cache.iterdir())
-    assert output.getvalue().splitlines() == [
-        'Found 2 images', 'Downloading root-photo.jpg...', 'Downloading nested-photo.jpg...'
-    ]
-    output = StringIO()
-    call_command('download_images', stdout=output)
-    assert output.getvalue().splitlines() == [
-        'Found 2 images', 'Skipping root-photo.jpg (already cached)',
-        'Skipping nested-photo.jpg (already cached)'
-    ]
-
-
 def test_connection_command_lists_selected_folder(configuration, drive, monkeypatch):
     from sites.management.commands import test_drive
     service, _ = drive
@@ -102,21 +82,6 @@ def test_admin_authentication_action_reports_failure(configuration, tmp_path, se
     }, follow=True)
     assert response.status_code == 200
     assert 'Failed to authenticate Frame: Credentials file not found' in response.content.decode()
-
-
-def test_admin_download_action_saves_images(configuration, drive, monkeypatch, admin_client, tmp_path, capsys):
-    from sites.management.commands import download_images
-    service, payload = drive
-    monkeypatch.setattr(download_images, 'GoogleDriveService', lambda configuration: service)
-    response = admin_client.post('/admin/sites/siteconnection/', {
-        'action': 'download_images', '_selected_action': [configuration.site_connection_id]
-    }, follow=True)
-    assert response.status_code == 200
-    assert 'Images downloaded for Frame!' in response.content.decode()
-    assert (tmp_path / 'data' / 'images' / 'root-photo.jpg').read_bytes() == payload
-    assert capsys.readouterr().out.splitlines() == [
-        'Found 2 images', 'Downloading root-photo.jpg...', 'Downloading nested-photo.jpg...'
-    ]
 
 
 def test_application_entrypoints_load():

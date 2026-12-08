@@ -268,7 +268,7 @@ class SiteConnectionAdmin(admin.ModelAdmin):
     list_filter = ['site_type', 'is_active']
     search_fields = ['name']
     inlines = [GoogleDriveConfigInline]
-    actions = ['authenticate_drive', 'download_images']
+    actions = ['authenticate_drive']
 
     def get_inline_instances(self, request, obj=None):
         if obj and obj.site_type == 'google_drive':
@@ -285,14 +285,3 @@ class SiteConnectionAdmin(admin.ModelAdmin):
             except Exception as e:
                 messages.error(request, f'Failed to authenticate {connection.name}: {str(e)}')
     authenticate_drive.short_description = 'Authenticate selected Google Drive connections'
-    
-    def download_images(self, request, queryset):
-        """Custom action to download images"""
-        for connection in queryset.filter(site_type='google_drive'):
-            try:
-                from django.core.management import call_command
-                call_command('download_images', connection=connection.id)
-                messages.success(request, f'Images downloaded for {connection.name}!')
-            except Exception as e:
-                messages.error(request, f'Failed to download images for {connection.name}: {str(e)}')
-    download_images.short_description = 'Download images for selected connections'

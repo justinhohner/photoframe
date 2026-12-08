@@ -1,11 +1,9 @@
 import json
 import os
-from pathlib import Path
 from googleapiclient.discovery import build
 from google_auth_oauthlib.flow import InstalledAppFlow
 from google.auth.transport.requests import Request
-from django.conf import settings
-from sites.credentials import (client_path, load_token, save_private_file, save_token, token_path,
+from sites.credentials import (client_path, load_token, save_token, token_path,
                                validate_client_config)
 
 
@@ -66,31 +64,6 @@ class GoogleDriveService:
         
         return results.get('files', [])
     
-    def list_images(self, folder_id, include_subfolders=False):
-        image_mime_types = [
-            'image/jpeg', 'image/png', 'image/gif', 'image/bmp',
-            'image/webp', 'image/tiff'
-        ]
-        
-        mime_query = " or ".join([f"mimeType = '{mime}'" for mime in image_mime_types])
-        query = f"'{folder_id}' in parents and ({mime_query})"
-        
-        results = self.service.files().list(
-            q=query,
-            fields="files(id, name, mimeType, size, createdTime)",
-            pageSize=1000
-        ).execute()
-        
-        files = results.get('files', [])
-        
-        if include_subfolders:
-            subfolders = self.list_folders(folder_id)
-            for subfolder in subfolders:
-                subfolder_files = self.list_images(subfolder['id'], True)
-                files.extend(subfolder_files)
-        
-        return files
-    
     def start_page_token(self):
         response = self.service.changes().getStartPageToken(supportsAllDrives=True).execute()
         return response['startPageToken']
@@ -125,15 +98,3 @@ class GoogleDriveService:
                     raise SourceTooLarge(limit)
             handle.flush()
             os.fsync(handle.fileno())
-
-    def download_file(self, file_id, local_path):
-        local_path = Path(local_path)
-        cache_dir = Path(settings.DATA_DIR) / 'images'
-        if (cache_dir.is_symlink() or local_path.is_symlink()
-                or local_path.parent.resolve() != cache_dir.resolve()
-                or local_path.suffix.lower() not in ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.tiff']):
-            raise ValueError('Download destination must be a file in the image cache')
-        request = self.service.files().get_media(fileId=file_id)
-        save_private_file(local_path, request.execute())
-        
-        return local_path

@@ -78,6 +78,7 @@ def test_policy_page_shows_an_empty_partial_catalogue_without_side_effects(admin
     assert 'scan not finished' in page
     assert 'Never synchronized' in page
     assert 'Blank uses the installation default: 2000 MB' in page
+    assert 'downloads photos again after they were removed' in page
     assert not DownloadDay.objects.exists()
     assert not (settings.DATA_DIR / 'preparing').exists()
 

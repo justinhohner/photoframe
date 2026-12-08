@@ -119,7 +119,10 @@ class CachePolicy(models.Model):
         GRADUAL = 'gradual', 'Keep the current photos and add new ones'
         FAVOURITES = 'favourites', 'Favourites only'
 
-    rule = models.CharField(max_length=16, choices=Rule.choices, default=Rule.FULL)
+    rule = models.CharField(
+        max_length=16, choices=Rule.choices, default=Rule.FULL,
+        help_text='Rotating through the whole library downloads photos again after they were removed to make room, '
+                  'within the daily download and replacement limits. Gradual never downloads a removed photo again.')
     daily_replacement_percent = models.PositiveSmallIntegerField(
         default=10, validators=[MaxValueValidator(100)],
         help_text='Share of the cached photos that may be swapped for others each day (0 turns rotation off)')

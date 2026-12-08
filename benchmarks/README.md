@@ -25,7 +25,7 @@ The suite checks all fixture hashes before starting and runs one process/image a
 
 Every repetition starts a Python process; filesystem caches are uncontrolled/warm after fixture transfer. Do not label these runs cold-disk, boot, browser, or upload-to-ready measurements. Three repeats support min/median/max comparisons, not reliable tail-percentile claims. One source photograph cannot characterize an entire image library.
 
-`kiosk.py` imports the specified application's actual kiosk view and measures Django startup separately from repeated directory scans/template renders. It uses an isolated data directory, ephemeral signing key and no production credentials. It deliberately excludes HTTP, TLS, browser decoding, transitions and first paint. Directory-size fixtures may hard-link a single image: disclose that shared-inode/warm-cache limitation and never describe those results as a Drive catalogue benchmark.
+`kiosk.py` imports the specified application's actual kiosk view and measures Django startup separately from repeated kiosk renders and first playlist pages. It uses an isolated data directory, ephemeral signing key and no production credentials. It deliberately excludes HTTP, TLS, browser decoding, transitions and first paint. `--photos N` seeds an empty catalogue with N one-byte prepared copies; disclose that these are synthetic rows and never describe those results as a Drive catalogue benchmark.
 
 ```sh
 python3 benchmarks/kiosk.py --release /opt/photoframe/current --data /private/catalogue --requests 10

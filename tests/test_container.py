@@ -46,10 +46,8 @@ def test_production_container(tmp_path):
             'import django; django.setup(); from django.contrib.auth import get_user_model; '
             'print(get_user_model().objects.count())'], text=True).strip()
         assert count == '0'
-        subprocess.run(['docker', 'exec', container, 'python', '-c',
-            'from pathlib import Path; Path("data/images/after-startup.jpg").write_bytes(b"photo data")'], check=True)
-        with urlopen(base + '/photos/after-startup.jpg/') as response:
-            assert response.read() == b'photo data'
+        with urlopen(base + '/playlist/') as response:
+            assert json.loads(response.read()) == {'photos': [], 'next': None, 'ready': 0}
         from playwright.sync_api import sync_playwright, expect
         password = secrets.token_urlsafe(32)
         provision = subprocess.run(['docker', 'exec', '-i', container, 'python', 'manage.py',

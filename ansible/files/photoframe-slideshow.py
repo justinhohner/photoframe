@@ -10,7 +10,7 @@ from urllib.request import urlopen
 
 ORIGIN = 'https://127.0.0.1'
 MAX_PHOTO_BYTES = 64 * 1024 * 1024
-LOCAL_PHOTO = re.compile(r'/(prepared/[0-9]+/[A-Za-z0-9_-]+|photos/[^/?#]+)/')
+LOCAL_PHOTO = re.compile(r'/prepared/[0-9]+/[A-Za-z0-9_-]+/')
 
 
 def photo_urls(page):
