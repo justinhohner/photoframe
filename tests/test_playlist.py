@@ -81,17 +81,12 @@ def test_invalid_page_requests_are_rejected(client, query):
     assert response.json() == {'error': 'Invalid playlist request'}
 
 
-def test_legacy_downloads_play_until_prepared_copies_exist(client, settings):
+def test_the_old_download_folder_is_never_played(client, settings):
     images = settings.DATA_DIR / 'images'
     images.mkdir(parents=True)
-    for name in ['b.jpg', 'a.jpg', 'notes.txt', 'c.png']:
-        (images / name).write_bytes(b'legacy')
-    first = playlist(client, limit=2)
-    assert [photo['url'] for photo in first['photos']] == ['/photos/a.jpg/', '/photos/b.jpg/']
-    second = playlist(client, limit=2, after=first['next'])
-    assert ([photo['url'] for photo in second['photos']], second['next']) == (['/photos/c.png/'], None)
-    ready(connection(), 'prepared')
-    assert [photo['url'] for photo in playlist(client)['photos']][0].startswith('/prepared/')
+    (images / 'a.jpg').write_bytes(b'legacy')
+    assert playlist(client) == {'photos': [], 'next': None, 'ready': 0}
+    assert client.get('/photos/a.jpg/').status_code == 404
 
 
 def test_prepared_photo_is_served_and_cacheable(client):
@@ -158,4 +153,4 @@ def test_native_slideshow_rejects_foreign_urls():
     module = slideshow_module()
     page = {'photos': [{'url': '/prepared/1/abcdef0123456789/'}, {'url': '//example.org/x/'},
                        {'url': '/admin/'}, {'url': '/photos/a.jpg/'}], 'next': None}
-    assert module.photo_urls(page) == ['/prepared/1/abcdef0123456789/', '/photos/a.jpg/']
+    assert module.photo_urls(page) == ['/prepared/1/abcdef0123456789/']

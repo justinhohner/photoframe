@@ -24,17 +24,6 @@ def test_installed_settings_use_persistent_directories(tmp_path):
     assert json.loads(result.stdout) == [str(tmp_path / 'state' / 'db.sqlite3'), str(tmp_path / 'static')]
 
 
-def test_kiosk_reads_installed_photo_directory(client, settings, tmp_path, db):
-    settings.BASE_DIR = tmp_path / 'code'
-    settings.DATA_DIR = tmp_path / 'state'
-    (settings.DATA_DIR / 'images').mkdir(parents=True)
-    (settings.DATA_DIR / 'images' / 'photo.jpg').write_bytes(b'photo')
-    assert client.get('/kiosk/').status_code == 200
-    assert client.get('/playlist/').json()['photos'] == [{'url': '/photos/photo.jpg/'}]
-    response = client.get('/photos/photo.jpg/')
-    assert b''.join(response.streaming_content) == b'photo'
-
-
 @pytest.mark.django_db
 def test_service_reads_installed_token_directory(settings, tmp_path):
     from sites.credentials import token_path
@@ -49,11 +38,3 @@ def test_service_reads_installed_token_directory(settings, tmp_path):
     save_token(token_path(connection.id), credentials)
     assert token_path(connection.id).is_relative_to(settings.DATA_DIR)
     assert GoogleDriveService(config).service is not None
-
-
-def test_download_uses_installed_cache(drive, settings, tmp_path):
-    service, payload = drive
-    settings.DATA_DIR = tmp_path / 'state'
-    target = settings.DATA_DIR / 'images' / 'photo.jpg'
-    service.download_file('photo', target)
-    assert target.read_bytes() == payload

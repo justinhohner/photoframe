@@ -128,7 +128,7 @@ def run(command, *args):
     return output.getvalue(), errors.getvalue(), failure
 
 
-@pytest.mark.parametrize('command', ['test_drive', 'download_images', 'synchronize_catalogue'])
+@pytest.mark.parametrize('command', ['test_drive', 'synchronize_catalogue'])
 def test_commands_skip_inactive_and_fail_visibly(command, settings):
     connect('Family')
     connect('Paused', active=False)
@@ -138,7 +138,7 @@ def test_commands_skip_inactive_and_fail_visibly(command, settings):
     assert failure is not None and 'failed for 1 connection' in failure
 
 
-@pytest.mark.parametrize('command', ['test_drive', 'download_images', 'synchronize_catalogue'])
+@pytest.mark.parametrize('command', ['test_drive', 'synchronize_catalogue'])
 def test_commands_select_one_connection(command, settings):
     family = connect('Family')
     work = connect('Work')
@@ -153,7 +153,7 @@ def test_commands_select_one_connection(command, settings):
     assert family.site_connection.is_active
 
 
-@pytest.mark.parametrize('command', ['test_drive', 'download_images', 'synchronize_catalogue'])
+@pytest.mark.parametrize('command', ['test_drive', 'synchronize_catalogue'])
 def test_commands_report_no_active_connections(command):
     connect('Paused', active=False)
     output, _, failure = run(command)

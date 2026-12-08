@@ -1,7 +1,6 @@
 # ABOUTME: Serves the kiosk page, the bounded playlist and the photo files it points to.
 # ABOUTME: Playback reads only local files; it never contacts Drive or waits for background work.
 from datetime import timedelta
-from pathlib import Path
 
 from django.conf import settings
 from django.http import FileResponse, Http404, JsonResponse
@@ -58,16 +57,3 @@ def prepared_view(request, identity, key):
         raise Http404 from None
     response['Cache-Control'] = 'max-age=31536000, immutable'
     return response
-
-
-@require_safe
-def photo_view(request, name):
-    cache = Path(settings.DATA_DIR) / 'images'
-    path = cache / name
-    if (cache.is_symlink() or path.is_symlink() or path.parent.resolve() != cache.resolve()
-            or path.suffix.lower() not in ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.tiff']):
-        raise Http404
-    try:
-        return FileResponse(path.open('rb'))
-    except (FileNotFoundError, IsADirectoryError):
-        raise Http404 from None
